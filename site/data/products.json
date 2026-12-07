@@ -1,0 +1,22 @@
+[
+  { "id": "caprino-fresco", "nome": "Caprini freschi", "formato": "confezione da due", "unita": "confezioni", "categoria": "Formaggi di capra", "model": "caprino", "mesi": [3,4,5,6,7,8,9,10,11],
+    "breve": "Morbidi e delicati, fatti con il latte della mattina.", "storia": "Il latte delle nostre capre diventa caprino in giornata. Si mangiano entro pochi giorni: per questo li porto io, freschi, direttamente a casa tua." },
+  { "id": "formaggio-stagionato", "nome": "Formaggio di capra stagionato", "formato": "forma intera o mezza", "unita": "pezzi", "categoria": "Formaggi di capra", "model": "formaggio", "color": "#F1E4B8", "mesi": [1,2,3,4,5,6,7,8,9,10,11,12],
+    "breve": "Crosta naturale e sapore deciso.", "storia": "Le forme riposano in cantina e vengono girate a mano. D’inverno, quando le capre danno meno latte, è il formaggio che resta." },
+  { "id": "ricotta-capra", "nome": "Ricotta di capra", "formato": "fuscella da circa 400 g", "unita": "pezzi", "categoria": "Formaggi di capra", "model": "ricotta", "mesi": [3,4,5,6,7,8,9,10],
+    "breve": "Leggera, da mangiare entro due giorni.", "storia": "Nasce dal siero che avanza dal formaggio, scaldato piano. È la cosa più semplice e più buona che esce dal caseificio." },
+  { "id": "uova", "nome": "Uova delle nostre galline", "formato": "sei uova", "unita": "confezioni", "categoria": "Dal pollaio", "model": "uova", "mesi": [1,2,3,4,5,6,7,8,9,10,11,12],
+    "breve": "Galline che razzolano libere tutto il giorno.", "storia": "Ogni uovo ha un colore suo, a seconda della gallina. D’inverno ne fanno meno: se un giorno non ce ne sono abbastanza, te lo scrivo." },
+  { "id": "ciliegie", "nome": "Ciliegie", "formato": "cestino da circa 1 kg", "unita": "cestini", "categoria": "Orto e frutteto", "model": "ciliegie", "mesi": [6],
+    "breve": "Poche settimane l’anno, raccolte la mattina.", "storia": "Le raccogliamo a mano quando sono pronte, non prima. Durano poco sull’albero e poco in casa: si prenotano." },
+  { "id": "pesche", "nome": "Pesche", "formato": "cassettina da circa 2 kg", "unita": "cassettine", "categoria": "Orto e frutteto", "model": "pesche", "mesi": [7,8],
+    "breve": "Mature sull’albero, non in frigo.", "storia": "Le pesche del frutteto, raccolte quando profumano. Non sono tutte uguali e non sono lucidate: sono pesche vere." },
+  { "id": "verdure", "nome": "Cassetta dell’orto", "formato": "verdura di stagione, circa 4 kg", "unita": "cassette", "categoria": "Orto e frutteto", "model": "verdure", "mesi": [5,6,7,8,9,10],
+    "breve": "Quello che l’orto dà quella settimana.", "storia": "Pomodori, zucchine, insalata, peperoni: dentro c’è quello che è pronto. Se c’è qualcosa che non mangi, scrivimelo nelle note." },
+  { "id": "zafferano", "nome": "Zafferano in stimmi", "formato": "vasetto da 0,5 g", "unita": "vasetti", "categoria": "Zafferano", "model": "zafferano", "mesi": [1,2,3,4,5,6,7,8,9,10,11,12],
+    "breve": "Fiore per fiore, raccolto a mano in autunno.", "storia": "I bulbi si piantano d’estate e fioriscono a ottobre. I fiori si raccolgono all’alba e gli stimmi si separano uno per uno, poi si essiccano. Finché dura la raccolta dell’anno." },
+  { "id": "porcini", "nome": "Funghi porcini", "formato": "a peso, su prenotazione", "unita": "kg", "categoria": "Dal bosco", "model": "porcini", "mesi": [9,10],
+    "breve": "Solo quando il bosco li dà.", "storia": "Non c’è un calendario: dipende dalla pioggia e dalla luna. Se mi lasci la richiesta, ti scrivo appena ne trovo." },
+  { "id": "cassetta-settimana", "nome": "Cassetta della settimana", "formato": "formaggi, uova e quello che c’è", "unita": "cassette", "categoria": "Cassette", "model": "cassetta", "mesi": [1,2,3,4,5,6,7,8,9,10,11,12],
+    "breve": "Un po’ di tutto, la preparo io.", "storia": "Formaggio, uova e i prodotti di stagione di quella settimana, in una cassetta di legno che puoi tenere o restituirmi al giro dopo." }
+]

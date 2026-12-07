@@ -1,0 +1,13 @@
+{
+  "nome": "La Graziosa",
+  "whatsapp": "",
+  "email": "",
+  "instagram": "az.agricola_la.graziosa",
+  "supabase": { "url": "https://refxabkztqrnfvcyqrgx.supabase.co", "key": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJlZnhhYmt6dHFybmZ2Y3lxcmd4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1MTgxMzgsImV4cCI6MjEwODA5NDEzOH0.z9zHy3c-NH0PVthEYA-pZnVzBUiKWKa9RHFafHifjRY" },
+  "zone": [
+    { "id": "vicino", "nome": "In paese e dintorni", "distanza": "entro 10 km", "giorno": "martedì e venerdì" },
+    { "id": "valle", "nome": "Paesi della valle", "distanza": "da 10 a 25 km", "giorno": "venerdì" },
+    { "id": "citta", "nome": "Città più vicina", "distanza": "da 25 a 40 km", "giorno": "sabato mattina" },
+    { "id": "altro", "nome": "Più lontano", "distanza": "oltre 40 km", "giorno": "da concordare" }
+  ]
+}

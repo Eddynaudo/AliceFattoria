@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#1F2624">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Graziosa">
+<title>La Graziosa · Gestione</title>
+<link rel="manifest" href="/admin/manifest.webmanifest">
+<link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/admin/icon-192.png">
+<link rel="stylesheet" href="/admin/admin.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="logo" viewBox="0 0 792 792">
+    <circle cx="396" cy="396" r="392" fill="#070808"/>
+    <path id="lg-top" d="M 96 410 A 300 300 0 0 1 696 410" fill="none"/><path id="lg-bot" d="M 59 330 A 345 345 0 1 0 733 330" fill="none"/>
+    <text class="lg-t" font-size="104"><textPath href="#lg-top" startOffset="50%" text-anchor="middle">La Graziosa</textPath></text>
+    <text class="lg-t" font-size="100" letter-spacing="6"><textPath href="#lg-bot" startOffset="50%" text-anchor="middle">azienda agricola</textPath></text>
+    <g transform="translate(388 378) scale(1.22) translate(-392 -405)"><g fill="none" stroke="#7CCFCB" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"><path d="M 398 332 C 382 300 398 266 430 266 C 456 266 458 304 432 312"/><path d="M 430 266 C 370 262 318 300 302 360 C 286 425 300 500 346 546"/><path d="M 346 546 C 362 492 398 446 432 446 C 466 448 500 478 524 497"/><path d="M 344 540 Q 349 562 366 556 Q 356 548 358 528 Z" fill="#7CCFCB" stroke-width="4"/></g><circle cx="333" cy="393" r="10" fill="#7CCFCB"/></g>
+  </symbol>
+</defs></svg>
+<div id="app" aria-live="polite"><p class="boot">Un attimo…</p></div>
+<div id="layer"></div>
+<div class="toast" id="toast" role="status" hidden></div>
+<script src="/admin/vendor/supabase-2.45.4.js"></script>
+<script src="/admin/config.js"></script>
+<script type="module" src="/admin/admin.js"></script>
+</body>
+</html>

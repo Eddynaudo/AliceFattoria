@@ -1,0 +1,279 @@
+// La Graziosa · Gestione — andamento del sito, richieste con popup, agenda con 5 promemoria, notifiche push
+const { url: SB_URL, key: SB_KEY } = window.GZ_CONFIG;
+const sb = window.supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, storageKey: "gz-admin", autoRefreshToken: true } });
+const DOMAIN = "lagraziosa.app";
+const $ = (s, r = document) => r.querySelector(s);
+function h(tag, attrs, ...kids) { const el = document.createElement(tag); for (const [k, v] of Object.entries(attrs || {})) { if (v == null || v === false) continue; if (k === "class") el.className = v; else if (k === "style" && typeof v === "object") Object.entries(v).forEach(([sk, sv]) => sk.startsWith("--") ? el.style.setProperty(sk, sv) : (el.style[sk] = sv)); else if (k.startsWith("on")) el.addEventListener(k.slice(2), v); else if (k in el && typeof v !== "string") el[k] = v; else el.setAttribute(k, v === true ? "" : v); } kids.flat(Infinity).forEach((c) => { if (c != null && c !== false) el.append(c.nodeType ? c : document.createTextNode(String(c))); }); return el; }
+const svgUse = (id, cls) => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); if (cls) s.setAttribute("class", cls); s.setAttribute("aria-hidden", "true"); const u = document.createElementNS("http://www.w3.org/2000/svg", "use"); u.setAttribute("href", "#" + id); s.append(u); return s; };
+const icon = (d) => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); s.innerHTML = d; return s; };
+const IC = { chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', box: '<path d="M4 9h16l-1.4 9.2a2 2 0 0 1-2 1.8H7.4a2 2 0 0 1-2-1.8zM8 9c0-3 1.6-5 4-5s4 2 4 5"/>', cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>', gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.8 1.2V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3.2 14H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 9 4.6V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.8 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9c.3.6 1 1 1.6 1H21a2 2 0 1 1 0 4h-.1c-.7 0-1.3.4-1.5 1z"/>' };
+let toastT; const toast = (m) => { const t = $("#toast"); t.textContent = m; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => (t.hidden = true), 2800); };
+const api = async (action, extra = {}) => { const { data, error } = await sb.functions.invoke("gz-api", { body: { action, ...extra } }); if (error) { let d = {}; try { d = await error.context.json(); } catch (e) {} throw Object.assign(new Error(d.error || error.message), { code: d.error }); } return data; };
+const MESI = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
+const GG = ["lun", "mar", "mer", "gio", "ven", "sab", "dom"];
+const pad = (n) => String(n).padStart(2, "0");
+const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const hm = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const ago = (iso) => { const s = (Date.now() - new Date(iso)) / 1000; if (s < 60) return "adesso"; if (s < 3600) return `${Math.floor(s / 60)} min fa`; if (s < 86400) return `${Math.floor(s / 3600)} h fa`; const d = new Date(iso); return `${d.getDate()} ${MESI[d.getMonth()].slice(0, 3)}`; };
+const dataLunga = (d) => d.toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" });
+const STATI = { nuova: "Nuova", vista: "Vista", confermata: "Confermata", consegnata: "Consegnata", annullata: "Annullata" };
+const REM_OPTS = [[null, "Nessuno"], [0, "All'ora dell'attività"], [5, "5 minuti prima"], [15, "15 minuti prima"], [30, "30 minuti prima"], [60, "1 ora prima"], [120, "2 ore prima"], [180, "3 ore prima"], [1440, "1 giorno prima"], [2880, "2 giorni prima"], [10080, "1 settimana prima"]];
+
+let me = null, view = "andamento", newCount = 0, chan = null;
+
+// ---------------- accesso ----------------
+function renderLogin(mode = "login", msg = "") {
+  const err = h("p", { class: "err", role: "alert" }, msg);
+  const user = h("input", { id: "u", autocomplete: "username", required: true, placeholder: "Es. Alice2026", autocapitalize: "off" });
+  const pass = h("input", { id: "p", type: "password", autocomplete: mode === "login" ? "current-password" : "new-password", required: true, minLength: 8 });
+  const pass2 = mode === "first" ? h("input", { id: "p2", type: "password", autocomplete: "new-password", required: true, minLength: 8 }) : null;
+  const go = h("button", { class: "btn pri", type: "submit" }, mode === "login" ? "Entra" : "Attiva l’account");
+  const form = h("form", { class: "login-card", onsubmit: async (e) => {
+    e.preventDefault(); err.textContent = ""; go.disabled = true;
+    const u = user.value.trim();
+    try {
+      if (mode === "first") {
+        if (pass.value !== pass2.value) throw new Error("Le due password non coincidono.");
+        await api("claim", { username: u, password: pass.value });
+      }
+      const { error } = await sb.auth.signInWithPassword({ email: `${u.toLowerCase()}@${DOMAIN}`, password: pass.value });
+      if (error) throw new Error(mode === "login" ? "Nome utente o password non corretti." : error.message);
+      await start();
+    } catch (x) {
+      err.textContent = ({ UTENTE_SCONOSCIUTO: "Questo nome utente non esiste.", GIA_ATTIVO: "L’account è già attivo: usa «Entra».", PASSWORD_CORTA: "La password deve avere almeno 8 caratteri." })[x.code] || x.message; go.disabled = false;
+    } } },
+    svgUse("logo"), h("h1", {}, "Gestione"), h("p", { class: "sub" }, mode === "login" ? "Richieste, andamento del sito e agenda" : "Primo accesso: scegli la tua password"),
+    h("label", { class: "field" }, h("span", {}, "Nome utente"), user),
+    h("label", { class: "field" }, h("span", {}, mode === "login" ? "Password" : "Nuova password (almeno 8 caratteri)"), pass),
+    pass2 && h("label", { class: "field" }, h("span", {}, "Ripeti la password"), pass2),
+    err, go,
+    h("button", { type: "button", class: "login-switch", onclick: () => renderLogin(mode === "login" ? "first" : "login") }, mode === "login" ? "Primo accesso? Imposta la password" : "Ho già la password"));
+  $("#app").replaceChildren(h("div", { class: "login" }, form)); user.focus();
+}
+
+// ---------------- struttura ----------------
+const TABS = () => [["andamento", "Andamento", IC.chart], ["richieste", "Richieste", IC.box], ["agenda", "Agenda", IC.cal], ["impostazioni", me.role === "tecnico" ? "Sistema" : "Impostazioni", IC.gear]];
+function shell() {
+  const side = h("nav", { class: "side", "aria-label": "Sezioni" }, h("div", { class: "brand" }, svgUse("logo"), "La Graziosa"),
+    TABS().map(([id, label, ic]) => h("a", { class: "nav" + (view === id ? " on" : ""), href: "#" + id, "aria-current": view === id ? "page" : null }, icon(ic), h("span", {}, label), id === "richieste" && newCount ? h("b", {}, newCount) : null)));
+  const main = h("main", { class: "main" }, h("div", { class: "top" }, svgUse("logo", "lg"), h("h1", { id: "vt" }, ""), h("div", { class: "who" }, h("b", {}, me.display_name), h("span", { class: "role" }, me.role === "tecnico" ? "Tecnico" : "Admin"))), h("div", { id: "view", class: "view" }));
+  $("#app").replaceChildren(h("div", { class: "shell" }, side, main));
+}
+function setTitle(t) { $("#vt").textContent = t; document.title = `${t} · La Graziosa`; }
+async function route() {
+  if (!me) return;
+  const [v, id] = (location.hash.slice(1) || "andamento").split("/");
+  view = TABS().some((t) => t[0] === v) ? v : "andamento";
+  shell(); const box = $("#view");
+  try {
+    if (view === "andamento") await viewStats(box);
+    if (view === "richieste") await viewRequests(box, id);
+    if (view === "agenda") await viewAgenda(box, id);
+    if (view === "impostazioni") await viewSettings(box);
+  } catch (e) { console.error(e); box.replaceChildren(h("div", { class: "card" }, h("p", { class: "err" }, "Non riesco a caricare i dati. Controlla la connessione e riprova."), h("button", { class: "btn", onclick: route }, "Riprova"))); }
+}
+async function refreshBadge() { const { count } = await sb.from("gz_requests").select("id", { count: "exact", head: true }).eq("stato", "nuova"); newCount = count || 0; const a = document.querySelector('a.nav[href="#richieste"]'); if (a) { a.querySelector("b")?.remove(); if (newCount) a.append(h("b", {}, newCount)); } if (navigator.setAppBadge) navigator.setAppBadge(newCount).catch(() => {}); }
+
+// ---------------- andamento ----------------
+const countUp = (el, n) => { const t0 = performance.now(), d = 700; const f = (t) => { const k = Math.min(1, (t - t0) / d); el.textContent = Math.round(n * (1 - (1 - k) ** 3)).toLocaleString("it-IT"); if (k < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); };
+async function viewStats(box) {
+  setTitle("Andamento del sito");
+  const { data: d, error } = await sb.rpc("gz_dashboard", { p_days: 30 }); if (error) throw error;
+  const g = d.giorni || [], last7 = g.slice(-7), oggi = g.at(-1) || { visite: 0, persone: 0, richieste: 0 };
+  const sum = (a, k) => a.reduce((s, x) => s + (x[k] || 0), 0);
+  const persone30 = sum(g, "persone"), rich30 = sum(g, "richieste"), conv = persone30 ? Math.round((rich30 / persone30) * 1000) / 10 : 0;
+  const k = (label, n, small, hot) => { const s = h("strong", {}, "0"); setTimeout(() => countUp(s, n), 60); return h("div", { class: "kpi" + (hot ? " hot" : "") }, h("span", {}, label), s, h("small", {}, small)); };
+  const max = Math.max(1, ...g.map((x) => x.visite));
+  const chart = h("div", { class: "chart", style: { "--n": g.length } }, g.map((x, i) => { const dd = new Date(x.d + "T12:00:00"); return h("div", { class: "bar" + (i === g.length - 1 ? " today" : ""), "data-tip": `${dd.getDate()} ${MESI[dd.getMonth()].slice(0, 3)}: ${x.visite} visite, ${x.richieste} richieste` }, h("i", { style: { height: `${(x.visite / max) * 100}%`, animationDelay: `${i * 18}ms` } }), x.richieste ? h("em", { style: { bottom: `calc(${(x.visite / max) * 100}% + 4px)` } }) : null); }));
+  const first = g[0] ? new Date(g[0].d + "T12:00:00") : new Date();
+  const list = (arr, lab, val, empty) => { const m = Math.max(1, ...arr.map((x) => x[val])); return arr.length ? h("div", { class: "rows" }, arr.map((x, i) => h("div", { class: "row" }, h("span", {}, x[lab]), h("b", {}, x[val]), h("div", { class: "track" }, h("i", { style: { width: `${(x[val] / m) * 100}%`, animationDelay: `${i * 60}ms` } }))))) : h("p", { class: "empty" }, empty); };
+  const dev = d.dispositivi || {}, devArr = Object.entries(dev).map(([k2, n]) => ({ k: ({ telefono: "Telefono", computer: "Computer", tablet: "Tablet" })[k2] || "Altro", n }));
+  const st = d.stati || {};
+  box.replaceChildren(
+    h("div", { class: "kpis" }, k("Visite oggi", oggi.visite, `${oggi.persone} persone`), k("Persone in 7 giorni", sum(last7, "persone"), `${sum(last7, "visite")} visite`), k("Richieste in 30 giorni", rich30, `${conv}% di chi visita il sito`), k("Da gestire", (st.nuova || 0) + (st.vista || 0), `${st.nuova || 0} mai aperte`, true)),
+    h("div", { class: "grid2" },
+      h("section", { class: "card" }, h("h2", {}, "Visite e richieste, ultimi 30 giorni"), chart, h("div", { class: "axis" }, h("span", {}, `${first.getDate()} ${MESI[first.getMonth()].slice(0, 3)}`), h("span", {}, "oggi")), h("div", { class: "legend" }, h("span", {}, h("i"), "visite al giorno"), h("span", {}, h("i", { class: "r" }), "giorni con richieste"))),
+      h("section", { class: "card" }, h("h2", {}, "Prodotti più richiesti"), list(d.prodotti || [], "nome", "qty", "Ancora nessuna richiesta in questo periodo."))),
+    h("div", { class: "grid2", style: { marginTop: "14px" } },
+      h("section", { class: "card" }, h("h2", {}, "Da dove arrivano"), list((d.fonti || []).map((x) => ({ ...x, fonte: x.fonte === "diretto" ? "Diretto o app" : x.fonte })), "fonte", "n", "Ancora nessuna visita registrata.")),
+      h("section", { class: "card" }, h("h2", {}, "Zone e dispositivi"), list(d.zone || [], "zona", "n", "Nessuna zona ancora."), h("div", { style: { height: "14px" } }), list(devArr, "k", "n", ""))));
+}
+
+// ---------------- richieste ----------------
+let filtro = "aperte";
+const FILTRI = [["aperte", "Da gestire"], ["confermata", "Confermate"], ["consegnata", "Consegnate"], ["tutte", "Tutte"]];
+const totPezzi = (q) => (q.items || []).reduce((a, i) => a + (i.qty || 0), 0);
+async function viewRequests(box, openId) {
+  setTitle("Richieste");
+  let q = sb.from("gz_requests").select("*").order("created_at", { ascending: false }).limit(200);
+  if (filtro === "aperte") q = q.in("stato", ["nuova", "vista"]); else if (filtro !== "tutte") q = q.eq("stato", filtro);
+  const { data, error } = await q; if (error) throw error;
+  box.replaceChildren(
+    h("div", { class: "chips", role: "group", "aria-label": "Filtra le richieste" }, FILTRI.map(([id, l]) => h("button", { class: "chip" + (filtro === id ? " on" : ""), "aria-pressed": filtro === id ? "true" : "false", onclick: () => { filtro = id; route(); } }, l))),
+    data.length ? h("div", { class: "reqs" }, data.map((r, i) => h("button", { class: "req " + r.stato, style: { animationDelay: `${Math.min(i, 10) * 35}ms` }, onclick: () => (location.hash = "#richieste/" + r.id) },
+      h("span", { class: "dot" }), h("div", {}, h("h3", {}, r.nome), h("p", {}, `${totPezzi(r)} prodotti · ${r.zona_nome || "zona non indicata"}`), h("p", {}, (r.items || []).map((x) => x.nome).join(", "))),
+      h("div", { style: { display: "grid", justifyItems: "end", gap: "6px" } }, h("time", { datetime: r.created_at }, ago(r.created_at)), h("span", { class: "st " + r.stato }, STATI[r.stato]))))) : h("div", { class: "card" }, h("p", { class: "empty" }, filtro === "aperte" ? "Nessuna richiesta da gestire. Quando un cliente ne manda una, arriva qui con una notifica." : "Nessuna richiesta in questo elenco.")));
+  if (openId) openRequest(openId);
+}
+function closeLayer() { $("#layer").replaceChildren(); document.body.style.overflow = ""; }
+function layer(panel) { $("#layer").replaceChildren(h("div", { class: "veil", onclick: () => { closeLayer(); if (location.hash.split("/")[1]) history.replaceState(null, "", "#" + view); } }), panel); document.body.style.overflow = "hidden"; }
+const intlPhone = (t) => { let d = String(t || "").replace(/[^\d+]/g, ""); if (d.startsWith("+")) return d.slice(1); if (d.startsWith("00")) return d.slice(2); return d.length >= 9 ? "39" + d : d; };
+async function openRequest(id) {
+  const [{ data: r }, { data: reps }] = await Promise.all([sb.from("gz_requests").select("*").eq("id", id).maybeSingle(), sb.from("gz_replies").select("*").eq("request_id", id).order("created_at")]);
+  if (!r) return toast("Richiesta non trovata");
+  if (r.stato === "nuova") { await sb.from("gz_requests").update({ stato: "vista" }).eq("id", id); r.stato = "vista"; refreshBadge(); }
+  let mailOn = false; try { mailOn = (await api("status")).mail; } catch (e) {}
+  const close = () => { closeLayer(); history.replaceState(null, "", "#richieste"); route(); };
+  const setStato = async (s) => { const { error } = await sb.from("gz_requests").update({ stato: s }).eq("id", id); if (error) return toast("Non salvato: riprova"); toast(`Segnata come ${STATI[s].toLowerCase()}`); openRequest(id); };
+  const first = r.nome.split(" ")[0];
+  const prodotti = (r.items || []).map((x) => `${x.qty} ${x.nome}`).join(", ");
+  const TPL = [["Confermo", `Ciao ${first}, ho ricevuto la tua richiesta (${prodotti}). È tutto disponibile: ti confermo prezzo e orario a breve. Grazie! Alice, La Graziosa`],
+    ["Giorno di consegna", `Ciao ${first}, passo a consegnarti ${prodotti} ${r.zona_nome ? "nel giro di " + r.zona_nome.toLowerCase() : ""} il giorno ___ verso le ___. Il totale è ___ €. Va bene per te?`],
+    ["Manca qualcosa", `Ciao ${first}, grazie per la richiesta! In questo momento ___ non è disponibile. Posso portarti il resto e tenere da parte ___ appena c'è?`]];
+  const txt = h("textarea", { rows: 5, placeholder: "Scrivi la risposta al cliente…" });
+  const log = async (canale) => { if (!txt.value.trim()) return; await sb.from("gz_replies").insert({ request_id: id, author: me.user_id, author_name: me.display_name, canale, body: txt.value.trim() }); };
+  const consegna = h("input", { type: "date", value: r.consegna_il || "" });
+  const panel = h("aside", { class: "panel", role: "dialog", "aria-modal": "true", "aria-label": "Richiesta di " + r.nome },
+    h("div", { class: "panel-head" }, h("div", { style: { flex: 1 } }, h("h2", {}, r.nome), h("p", { class: "hint" }, new Date(r.created_at).toLocaleString("it-IT", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }))), h("span", { class: "st " + r.stato }, STATI[r.stato]), h("button", { class: "x", "aria-label": "Chiudi", onclick: close }, "×")),
+    h("section", {}, h("h3", { class: "sec-t" }, "Prodotti richiesti"), h("ul", { class: "items" }, (r.items || []).map((x) => h("li", {}, h("span", {}, x.nome, x.formato ? h("small", { class: "hint" }, " · " + x.formato) : null), h("b", {}, `${x.qty} ${x.unita || ""}`))))),
+    h("dl", { class: "facts" }, h("dt", {}, "Zona"), h("dd", {}, r.zona_nome || "—"), h("dt", {}, "Indirizzo"), h("dd", {}, h("a", { href: "https://maps.google.com/?q=" + encodeURIComponent(r.indirizzo), target: "_blank", rel: "noopener" }, r.indirizzo)),
+      r.quando ? [h("dt", {}, "Quando"), h("dd", {}, r.quando)] : null, h("dt", {}, "Telefono"), h("dd", {}, r.telefono ? h("a", { href: "tel:" + r.telefono }, r.telefono) : "—"), h("dt", {}, "E-mail"), h("dd", {}, r.email ? h("a", { href: "mailto:" + r.email }, r.email) : "—"), r.note ? [h("dt", {}, "Note"), h("dd", {}, r.note)] : null),
+    h("section", {}, h("h3", { class: "sec-t" }, "Stato"), h("div", { class: "seg" }, ["vista", "confermata", "consegnata", "annullata"].map((s) => h("button", { class: r.stato === s ? "on" : "", onclick: () => setStato(s) }, STATI[s])))),
+    h("section", {}, h("h3", { class: "sec-t" }, "Consegna"), h("div", { class: "btns" }, h("label", { class: "field", style: { flex: "1 1 160px" } }, h("span", {}, "Giorno della consegna"), consegna),
+      h("button", { class: "btn", style: { alignSelf: "end" }, onclick: async () => { if (!consegna.value) return toast("Scegli il giorno"); await sb.from("gz_requests").update({ consegna_il: consegna.value }).eq("id", id); editEvent(null, { title: `Consegna a ${r.nome}`, date: consegna.value, time: "09:00", place: r.indirizzo, notes: (r.items || []).map((x) => `${x.qty} × ${x.nome}`).join("\n"), request_id: id }); } }, "Metti in agenda"))),
+    h("section", {}, h("h3", { class: "sec-t" }, "Rispondi"), h("div", { class: "tpl" }, TPL.map(([l, t]) => h("button", { onclick: () => { txt.value = t; txt.focus(); } }, l))), h("div", { class: "field", style: { marginTop: "8px" } }, txt),
+      h("div", { class: "btns", style: { marginTop: "10px" } },
+        r.telefono ? h("button", { class: "btn wa", onclick: async () => { await log("whatsapp"); window.open(`https://wa.me/${intlPhone(r.telefono)}?text=${encodeURIComponent(txt.value)}`, "_blank"); setTimeout(() => openRequest(id), 600); } }, "Invia su WhatsApp") : null,
+        r.email ? h("button", { class: "btn pri", onclick: async (e) => { if (!txt.value.trim()) return toast("Scrivi prima la risposta"); if (mailOn) { e.target.disabled = true; try { await api("reply", { id, text: txt.value }); toast("E-mail inviata"); openRequest(id); } catch (x) { toast("E-mail non inviata"); e.target.disabled = false; } } else { await log("email"); location.href = `mailto:${r.email}?subject=${encodeURIComponent("La Graziosa: la tua richiesta")}&body=${encodeURIComponent(txt.value)}`; } } }, "Invia per e-mail") : null,
+        r.telefono ? h("a", { class: "btn", href: "tel:" + r.telefono, onclick: () => sb.from("gz_replies").insert({ request_id: id, author: me.user_id, author_name: me.display_name, canale: "telefono", body: "Chiamata al cliente" }) }, "Chiama") : null,
+        h("button", { class: "btn ghost", onclick: async () => { if (!txt.value.trim()) return toast("Scrivi la nota"); await log("nota"); toast("Nota salvata"); openRequest(id); } }, "Salva come nota"))),
+    (reps || []).length ? h("section", {}, h("h3", { class: "sec-t" }, "Storico"), h("ul", { class: "log" }, reps.map((x) => h("li", {}, h("small", {}, `${({ whatsapp: "WhatsApp", email: "E-mail", telefono: "Telefono", nota: "Nota" })[x.canale]} · ${x.author_name || ""} · ${ago(x.created_at)}`), x.body)))) : null);
+  layer(panel);
+}
+
+// popup quando arriva una richiesta (app aperta) — la notifica di sistema arriva comunque dal server
+function beep() { try { const a = new (window.AudioContext || window.webkitAudioContext)(), o = a.createOscillator(), g = a.createGain(); o.connect(g); g.connect(a.destination); o.type = "sine"; [880, 1175].forEach((f, i) => o.frequency.setValueAtTime(f, a.currentTime + i * 0.16)); g.gain.setValueAtTime(0.0001, a.currentTime); g.gain.exponentialRampToValueAtTime(0.25, a.currentTime + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + 0.42); o.start(); o.stop(a.currentTime + 0.45); } catch (e) {} }
+function popup(r) {
+  beep(); if (navigator.vibrate) navigator.vibrate([160, 80, 160]);
+  const n = totPezzi(r);
+  const el = h("div", { class: "alert", role: "alertdialog", "aria-label": "Nuova richiesta" }, h("div", { class: "ico", "aria-hidden": "true" }, "🧺"), h("h3", {}, `Nuova richiesta da ${r.nome}`), h("p", {}, `${n} prodott${n === 1 ? "o" : "i"} · ${r.zona_nome || "zona da definire"}`),
+    h("div", { class: "btns" }, h("button", { class: "btn ghost sm", onclick: () => el.remove() }, "Dopo"), h("button", { class: "btn pri sm", onclick: () => { el.remove(); location.hash = "#richieste/" + r.id; } }, "Apri")));
+  document.body.append(el); setTimeout(() => el.isConnected && el.remove(), 20000);
+}
+function live() {
+  if (chan) sb.removeChannel(chan);
+  chan = sb.channel("gz-richieste").on("postgres_changes", { event: "INSERT", schema: "public", table: "gz_requests" }, (p) => { popup(p.new); refreshBadge(); if (view === "richieste" || view === "andamento") route(); }).subscribe();
+}
+
+// ---------------- agenda ----------------
+let mese = new Date(); mese.setDate(1); let giorno = ymd(new Date());
+async function viewAgenda(box, openId) {
+  setTitle("Agenda");
+  const a = new Date(mese.getFullYear(), mese.getMonth(), 1), b = new Date(mese.getFullYear(), mese.getMonth() + 1, 1);
+  const start = new Date(a); start.setDate(1 - ((a.getDay() + 6) % 7)); const end = new Date(start); end.setDate(start.getDate() + 42);
+  const [{ data: evs, error }, { data: next }] = await Promise.all([
+    sb.from("gz_events").select("*, gz_reminders(minutes_before)").gte("starts_at", start.toISOString()).lt("starts_at", end.toISOString()).order("starts_at"),
+    sb.from("gz_events").select("*").gte("starts_at", new Date(Date.now() - 3600e3).toISOString()).eq("done", false).order("starts_at").limit(6)]);
+  if (error) throw error;
+  const byDay = {}; evs.forEach((e) => (byDay[ymd(new Date(e.starts_at))] ||= []).push(e));
+  const today = ymd(new Date());
+  const cells = []; for (let i = 0; i < 42; i++) { const d = new Date(start); d.setDate(start.getDate() + i); const k = ymd(d), n = (byDay[k] || []).length;
+    cells.push(h("button", { class: "day" + (d.getMonth() !== mese.getMonth() ? " out" : "") + (k === today ? " today" : "") + (k === giorno ? " sel" : ""), "aria-label": `${dataLunga(d)}${n ? `, ${n} attività` : ""}`, "aria-pressed": k === giorno ? "true" : "false", onclick: () => { giorno = k; route(); } }, d.getDate(), h("span", { class: "dots" }, Array.from({ length: Math.min(n, 3) }, () => h("i"))))); }
+  const evRow = (e) => { const d = new Date(e.starts_at); return h("button", { class: "ev" + (e.done ? " done" : ""), onclick: () => editEvent(e) }, h("time", {}, e.all_day ? "tutto" : hm(d)), h("h3", {}, e.title), h("p", {}, [e.place, (e.gz_reminders || []).length ? `🔔 ${(e.gz_reminders || []).length} promemoria` : null].filter(Boolean).join(" · ") || " ")); };
+  const sel = new Date(giorno + "T12:00:00"), dayEvs = byDay[giorno] || [];
+  box.replaceChildren(h("div", { class: "ag" },
+    h("section", { class: "card" }, h("div", { class: "cal-head" }, h("button", { class: "btn sm", "aria-label": "Mese precedente", onclick: () => { mese = new Date(mese.getFullYear(), mese.getMonth() - 1, 1); route(); } }, "‹"), h("h2", {}, `${MESI[mese.getMonth()]} ${mese.getFullYear()}`), h("button", { class: "btn sm", "aria-label": "Mese successivo", onclick: () => { mese = new Date(mese.getFullYear(), mese.getMonth() + 1, 1); route(); } }, "›"), h("button", { class: "btn sm", onclick: () => { mese = new Date(); mese.setDate(1); giorno = today; route(); } }, "Oggi")),
+      h("div", { class: "cal" }, GG.map((g) => h("span", { class: "dow" }, g)), cells)),
+    h("div", { style: { display: "grid", gap: "14px" } },
+      h("section", { class: "card" }, h("div", { class: "cal-head" }, h("h2", { style: { textTransform: "none" } }, dataLunga(sel).replace(/^./, (c) => c.toUpperCase())), h("button", { class: "btn pri sm", onclick: () => editEvent(null, { date: giorno }) }, "+ Nuova attività")),
+        dayEvs.length ? h("div", { class: "evs" }, dayEvs.map(evRow)) : h("p", { class: "empty" }, "Niente in programma.")),
+      h("section", { class: "card" }, h("h2", {}, "Prossime attività"), (next || []).length ? h("div", { class: "evs" }, next.map((e) => { const d = new Date(e.starts_at); return h("button", { class: "ev", onclick: () => editEvent(e) }, h("time", {}, `${d.getDate()}/${d.getMonth() + 1}`), h("h3", {}, e.title), h("p", {}, `${dataLunga(d)}${e.all_day ? "" : " alle " + hm(d)}`)); })) : h("p", { class: "empty" }, "Nessuna attività in arrivo.")))));
+  if (openId) { const { data: e } = await sb.from("gz_events").select("*, gz_reminders(minutes_before)").eq("id", openId).maybeSingle(); if (e) editEvent(e); }
+}
+async function editEvent(e, pre = {}) {
+  if (e && !e.gz_reminders) { const { data } = await sb.from("gz_events").select("*, gz_reminders(minutes_before)").eq("id", e.id).single(); e = data; }
+  const s = e ? new Date(e.starts_at) : null, en = e?.ends_at ? new Date(e.ends_at) : null;
+  const f = { title: h("input", { value: e?.title || pre.title || "", required: true, maxLength: 120, placeholder: "Es. Consegne zona valle, mungitura, mercato…" }), date: h("input", { type: "date", value: s ? ymd(s) : pre.date || ymd(new Date()), required: true }),
+    time: h("input", { type: "time", value: s ? hm(s) : pre.time || "09:00" }), end: h("input", { type: "time", value: en ? hm(en) : "" }), allDay: h("input", { type: "checkbox", checked: !!e?.all_day }),
+    place: h("input", { value: e?.place || pre.place || "", maxLength: 200, placeholder: "Facoltativo" }), notes: h("textarea", { rows: 3, maxLength: 2000 }, e?.notes || pre.notes || "") };
+  const cur = e ? (e.gz_reminders || []).map((r) => r.minutes_before).sort((a, b) => a - b) : [1440, 60];
+  const rems = Array.from({ length: 5 }, (_, i) => h("select", { "aria-label": `Promemoria ${i + 1}` }, REM_OPTS.map(([v, l]) => h("option", { value: v ?? "", selected: (cur[i] ?? null) === v }, l))));
+  const err = h("p", { class: "err", role: "alert" });
+  const save = h("button", { class: "btn pri", type: "submit" }, e ? "Salva" : "Crea attività");
+  const form = h("form", { class: "panel", role: "dialog", "aria-modal": "true", "aria-label": e ? "Modifica attività" : "Nuova attività", onsubmit: async (ev) => {
+    ev.preventDefault(); err.textContent = ""; save.disabled = true;
+    try {
+      const startD = new Date(`${f.date.value}T${f.allDay.checked ? "08:00" : f.time.value || "09:00"}:00`);
+      const endD = !f.allDay.checked && f.end.value ? new Date(`${f.date.value}T${f.end.value}:00`) : null;
+      if (endD && endD <= startD) throw new Error("L’ora di fine deve essere dopo l’inizio.");
+      const row = { title: f.title.value.trim(), starts_at: startD.toISOString(), ends_at: endD ? endD.toISOString() : null, all_day: f.allDay.checked, place: f.place.value.trim() || null, notes: f.notes.value.trim() || null };
+      let id = e?.id;
+      if (id) { const { error } = await sb.from("gz_events").update(row).eq("id", id); if (error) throw error; }
+      else { const { data, error } = await sb.from("gz_events").insert({ ...row, created_by: me.user_id, request_id: pre.request_id || null }).select("id").single(); if (error) throw error; id = data.id; }
+      const mins = [...new Set(rems.map((x) => x.value).filter((v) => v !== "").map(Number))];
+      await sb.from("gz_reminders").delete().eq("event_id", id);
+      if (mins.length) { const { error } = await sb.from("gz_reminders").insert(mins.map((m) => ({ event_id: id, minutes_before: m, remind_at: new Date().toISOString() }))); if (error) throw error; }
+      closeLayer(); giorno = f.date.value; const d = new Date(giorno + "T12:00:00"); mese = new Date(d.getFullYear(), d.getMonth(), 1);
+      toast(mins.length ? `Salvata, con ${mins.length} promemoria` : "Attività salvata");
+      if (view === "agenda") { history.replaceState(null, "", "#agenda"); route(); } else location.hash = "#agenda";
+    } catch (x) { err.textContent = x.message || "Non salvata, riprova."; save.disabled = false; } } },
+    h("div", { class: "panel-head" }, h("h2", {}, e ? "Attività" : "Nuova attività"), h("button", { class: "x", type: "button", "aria-label": "Chiudi", onclick: closeLayer }, "×")),
+    h("label", { class: "field" }, h("span", {}, "Cosa"), f.title),
+    h("div", { class: "two" }, h("label", { class: "field" }, h("span", {}, "Giorno"), f.date), h("label", { class: "check", style: { alignSelf: "end", minHeight: "44px" } }, f.allDay, "Tutto il giorno")),
+    h("div", { class: "two" }, h("label", { class: "field" }, h("span", {}, "Dalle"), f.time), h("label", { class: "field" }, h("span", {}, "Alle (facoltativo)"), f.end)),
+    h("label", { class: "field" }, h("span", {}, "Dove"), f.place),
+    h("label", { class: "field" }, h("span", {}, "Note"), f.notes),
+    h("section", {}, h("h3", { class: "sec-t" }, "Promemoria sul telefono (fino a 5)"), h("div", { class: "rems" }, rems.map((r, i) => h("div", { class: "rem" }, h("b", {}, i + 1), r)))),
+    err, h("div", { class: "btns" }, save,
+      e ? h("button", { class: "btn", type: "button", onclick: async () => { await sb.from("gz_events").update({ done: !e.done }).eq("id", e.id); closeLayer(); toast(e.done ? "Riaperta" : "Fatto!"); route(); } }, e.done ? "Segna da fare" : "Segna come fatta") : null,
+      e ? h("button", { class: "btn danger ghost", type: "button", onclick: async (x) => { if (x.target.dataset.ok !== "1") { x.target.dataset.ok = "1"; x.target.textContent = "Tocca di nuovo per eliminare"; return; } await sb.from("gz_events").delete().eq("id", e.id); closeLayer(); toast("Attività eliminata"); route(); } }, "Elimina") : null));
+  layer(form); if (!e) f.title.focus();
+}
+
+// ---------------- notifiche e impostazioni ----------------
+const b64 = (s) => { const p = "=".repeat((4 - (s.length % 4)) % 4), raw = atob((s + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from([...raw].map((c) => c.charCodeAt(0))); };
+async function swReg() { if (!("serviceWorker" in navigator)) return null; return navigator.serviceWorker.register("/admin/sw.js", { scope: "/admin/" }); }
+async function pushOn() {
+  if (!("PushManager" in window) || !("Notification" in window)) throw new Error(/iPhone|iPad/.test(navigator.userAgent) ? "Su iPhone aggiungi prima l’app alla schermata Home (Condividi → Aggiungi alla schermata Home), poi aprila da lì." : "Questo browser non supporta le notifiche.");
+  const perm = await Notification.requestPermission(); if (perm !== "granted") throw new Error("Notifiche non consentite: abilitale nelle impostazioni del telefono.");
+  const reg = await swReg(); await navigator.serviceWorker.ready;
+  const { key } = await api("pubkey");
+  const sub = (await reg.pushManager.getSubscription()) || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(key) }));
+  const j = sub.toJSON();
+  const { error } = await sb.from("gz_push_subs").upsert({ user_id: me.user_id, endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, ua: navigator.userAgent.slice(0, 160) }, { onConflict: "endpoint" });
+  if (error) throw error; return true;
+}
+async function pushState() { try { const reg = await navigator.serviceWorker?.getRegistration("/admin/"); return !!(reg && (await reg.pushManager.getSubscription()) && Notification.permission === "granted"); } catch (e) { return false; } }
+async function viewSettings(box) {
+  setTitle(me.role === "tecnico" ? "Sistema" : "Impostazioni");
+  const on = await pushState();
+  const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+  const notif = h("section", { class: "card" }, h("h2", {}, "Notifiche su questo telefono"), h("span", { class: "pill" + (on ? " ok" : "") }, on ? "Attive: le richieste e i promemoria arrivano qui" : "Non attive"),
+    h("p", { class: "hint" }, "Quando un cliente manda una richiesta, arriva una notifica anche con l’app chiusa. Se l’app è aperta compare anche un avviso con suono."),
+    h("div", { class: "btns" }, h("button", { class: "btn pri", onclick: async (e) => { e.target.disabled = true; try { await pushOn(); await api("test"); toast("Ti ho mandato una notifica di prova"); route(); } catch (x) { toast(x.message); e.target.disabled = false; } } }, on ? "Manda una notifica di prova" : "Attiva le notifiche")));
+  const inst = h("section", { class: "card" }, h("h2", {}, "Installa l’app sul telefono"), standalone ? h("p", {}, "Stai già usando l’app installata.") : [
+    h("p", {}, h("b", {}, "iPhone: "), "apri questa pagina con Safari, tocca Condividi e poi «Aggiungi alla schermata Home». Aprila dall’icona e attiva le notifiche."),
+    h("p", {}, h("b", {}, "Android: "), "apri con Chrome, tocca i tre puntini e poi «Installa app».")]);
+  const out = h("section", { class: "card" }, h("h2", {}, "Account"), h("p", {}, `Sei entrato come ${me.username} (${me.role === "tecnico" ? "Tecnico" : "Admin"}).`), h("div", { class: "btns" }, h("button", { class: "btn", onclick: async () => { await sb.auth.signOut(); me = null; renderLogin(); } }, "Esci")));
+  const parts = [notif, inst];
+  try { const s = await api("status");
+    parts.push(h("section", { class: "card" }, h("h2", {}, "Stato del sistema"), h("ul", { class: "users" },
+      h("li", {}, h("span", {}, "Telefoni con notifiche"), h("b", {}, s.devices)),
+      h("li", {}, h("span", {}, "Copia delle richieste per e-mail"), h("span", { class: "pill" + (s.mail ? " ok" : "") }, s.mail ? `Attiva${s.notify_emails ? " · " + s.notify_emails : ""}` : "Da collegare")),
+      (s.staff || []).map((u) => h("li", {}, h("span", {}, `${u.username} · ${u.role === "tecnico" ? "Tecnico" : "Admin"}`), h("span", { class: "pill" + (u.claimed_at ? " ok" : "") }, u.claimed_at ? "Account attivo" : "Primo accesso da fare")))))); } catch (e) {}
+  parts.push(out);
+  box.replaceChildren(h("div", { class: "set" }, parts));
+}
+
+// ---------------- avvio ----------------
+async function start() {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) return renderLogin();
+  const { data: st } = await sb.from("gz_staff").select("id, user_id, username, display_name, role").eq("user_id", session.user.id).maybeSingle();
+  if (!st) { await sb.auth.signOut(); return renderLogin("login", "Questo account non è abilitato."); }
+  me = st; await refreshBadge(); live(); swReg().catch(() => {}); route();
+}
+addEventListener("hashchange", () => { closeLayer(); route(); });
+navigator.serviceWorker?.addEventListener("message", (e) => { if (e.data?.type === "open") location.hash = new URL(e.data.url, location.origin).hash; if (e.data?.type === "push") refreshBadge(); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden && me) refreshBadge(); });
+start();

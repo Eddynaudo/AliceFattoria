@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#1F2624">
+<title>La Graziosa · Azienda agricola</title>
+<meta name="description" content="Formaggi di capra, uova, frutta, verdura, zafferano e funghi di stagione. Scegli cosa vuoi, indica la tua zona: la consegna la faccio io, di persona.">
+<link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+<link rel="preload" href="/fonts/alegreya.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/alegreya-sans-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/delius.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/site.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <!-- tratto a mano: rende tremolanti le linee disegnate -->
+    <filter id="matita"><feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="2" seed="4"/><feDisplacementMap in="SourceGraphic" scale="3"/></filter>
+    <symbol id="logo" viewBox="0 0 792 792">
+      <circle cx="396" cy="396" r="392" fill="#070808"/>
+      <path id="lg-top" d="M 96 410 A 300 300 0 0 1 696 410" fill="none"/><path id="lg-bot" d="M 59 330 A 345 345 0 1 0 733 330" fill="none"/>
+      <text class="lg-t" font-size="104"><textPath href="#lg-top" startOffset="50%" text-anchor="middle">La Graziosa</textPath></text>
+      <text class="lg-t" font-size="100" letter-spacing="6"><textPath href="#lg-bot" startOffset="50%" text-anchor="middle">azienda agricola</textPath></text>
+      <use href="#capra"/>
+    </symbol>
+    <symbol id="capra-sym" viewBox="0 0 792 792"><use href="#capra"/></symbol>
+    <g id="capra" transform="translate(388 378) scale(1.22) translate(-392 -405)">
+      <g fill="none" stroke="#7CCFCB" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M 398 332 C 382 300 398 266 430 266 C 456 266 458 304 432 312"/>
+        <path d="M 430 266 C 370 262 318 300 302 360 C 286 425 300 500 346 546"/>
+        <path d="M 346 546 C 362 492 398 446 432 446 C 466 448 500 478 524 497"/>
+        <path d="M 344 540 Q 349 562 366 556 Q 356 548 358 528 Z" fill="#7CCFCB" stroke-width="4"/>
+      </g>
+      <circle cx="333" cy="393" r="10" fill="#7CCFCB"/>
+    </g>
+  </defs>
+</svg>
+<a class="skip" href="#stagione">Vai ai prodotti di stagione</a>
+<header class="top" id="top">
+  <a class="brand" href="#" aria-label="La Graziosa, inizio pagina"><svg class="brand-logo" aria-hidden="true"><use href="#logo"/></svg><span>La Graziosa</span></a>
+  <nav aria-label="Sezioni"><a href="#stagione">In stagione</a><a href="#consegna">Consegne</a><a href="#chi">Chi sono</a></nav>
+  <button class="req-btn" id="req-btn" type="button" aria-label="Apri la tua richiesta"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h16l-1.4 9.2a2 2 0 0 1-2 1.8H7.4a2 2 0 0 1-2-1.8zM8 9c0-3 1.6-5 4-5s4 2 4 5"/></svg><span>Richiesta</span><b id="req-count" hidden>0</b></button>
+</header>
+
+<section class="story" aria-label="Una giornata alla Graziosa">
+  <div class="story-stage">
+    <canvas id="scene" aria-hidden="true"></canvas>
+    <p class="story-wait" aria-hidden="true">La fattoria si sta svegliando…</p>
+    <div class="chapters">
+      <div class="chapter is-on"><h1>La Graziosa si sveglia presto.</h1><p>Un’azienda agricola sulle colline, con capre, galline, l’orto, il frutteto e un campo di zafferano. Tutto quello che trovi qui nasce in fattoria.</p></div>
+      <div class="chapter"><h2>Prima vengono gli animali.</h2><p>Le capre al pascolo e le galline libere di razzolare. Il latte della mattina diventa formaggio in giornata.</p></div>
+      <div class="chapter"><h2>Ogni stagione porta la sua cosa.</h2><p>Ciliegie a giugno, pesche d’estate, zafferano e porcini in autunno, formaggi quasi tutto l’anno. Quello che c’è dipende dal mese.</p></div>
+      <div class="chapter"><h2>Poi carico la macchina e te lo porto io.</h2><p>Niente corrieri e niente magazzini: consegno di persona, nella mia zona. Chilometro zero, davvero.</p><a class="btn btn-gesso" href="#stagione">Guarda cosa c’è adesso</a></div>
+    </div>
+    <div class="story-dots" aria-hidden="true"><i class="is-on"></i><i></i><i></i><i></i></div>
+    <p class="story-hint">Scorri per seguire la giornata</p>
+    <a class="story-skip" href="#stagione">Salta il racconto</a>
+  </div>
+</section>
+
+<main>
+<section class="stagione" id="stagione">
+  <div class="lavagna">
+    <div class="lav-head">
+      <h2 class="title" id="stagione-title">Cosa c’è a dicembre</h2>
+      <p class="lead">Si raccoglie e si fa quando è il momento. Scegli cosa ti interessa: ti confermo io cosa c’è e quando passo.</p>
+    </div>
+    <div class="mesi" id="mesi" role="group" aria-label="Scegli il mese"></div>
+    <div class="grid" id="grid" aria-live="polite"></div>
+    <h3 class="later-title" id="later-title">Tornano più avanti</h3>
+    <ul class="later" id="later"></ul>
+  </div>
+</section>
+
+<section class="consegna" id="consegna">
+  <div class="wrap consegna-grid">
+    <div class="consegna-txt">
+      <h2 class="title">Te lo porto io.</h2>
+      <p class="big">Non uso corrieri. Preparo la cassetta, la carico in macchina e la consegno di persona.</p>
+      <p>Così i formaggi freschi arrivano freschi, la frutta non passa giorni in un magazzino e ci vediamo in faccia. Faccio un giro diverso a seconda della zona: scegli la tua quando mandi la richiesta.</p>
+      <table class="zone" id="zone">
+        <caption class="sr">Zone e giorni di consegna</caption>
+        <thead><tr><th scope="col">Zona</th><th scope="col">Distanza</th><th scope="col">Passo</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <p class="hand">Fuori zona? Scrivimi lo stesso: se passo da quelle parti ci organizziamo.</p>
+    </div>
+    <figure class="mappa" aria-label="Le zone di consegna intorno alla fattoria">
+      <svg viewBox="0 0 520 520" role="img" aria-hidden="true">
+        <g filter="url(#matita)" fill="none" stroke="#2A2520" stroke-linecap="round">
+          <circle cx="260" cy="260" r="236" stroke-width="2" stroke-dasharray="2 10"/>
+          <circle cx="260" cy="260" r="172" stroke-width="2" stroke-dasharray="10 9"/>
+          <circle cx="260" cy="260" r="96" stroke-width="2.5" stroke-dasharray="14 8"/>
+          <path d="M70 380c40-30 70-10 100-40s40-70 90-80" stroke-width="1.5" opacity=".5"/>
+          <path d="M300 120c30 20 60 10 90 40s50 40 80 30" stroke-width="1.5" opacity=".5"/>
+          <path d="M390 400c-20-30-60-40-70-80" stroke-width="1.5" opacity=".5"/>
+          <path id="giro" d="M260 260c40 10 60 50 100 60s70 10 90 50c12 24 10 40 0 52" stroke="#17605C" stroke-width="3" stroke-dasharray="1 9"/>
+        </g>
+        <g class="map-lab">
+          <text x="260" y="196" text-anchor="middle">in paese</text>
+          <text x="260" y="112" text-anchor="middle">la valle</text>
+          <text x="260" y="44" text-anchor="middle">la città</text>
+        </g>
+        <g class="map-trees" fill="#5E7A35">
+          <circle cx="120" cy="170" r="9"/><circle cx="134" cy="160" r="7"/><circle cx="400" cy="230" r="8"/><circle cx="160" cy="420" r="9"/><circle cx="174" cy="430" r="6"/><circle cx="360" cy="110" r="7"/>
+        </g>
+        <svg x="214" y="214" width="92" height="92"><use href="#logo"/></svg>
+        <g class="map-car" id="map-car"><animateMotion id="giro-anim" dur="5s" begin="indefinite" fill="freeze" rotate="auto" calcMode="spline" keyPoints="0;1" keyTimes="0;1" keySplines=".45 0 .2 1"><mpath href="#giro"/></animateMotion><rect x="-17" y="-9" width="34" height="14" rx="4" fill="#3E9F99"/><rect x="-10" y="-17" width="20" height="10" rx="3" fill="#3E9F99"/><rect x="-8" y="-15" width="16" height="6" rx="1.5" fill="#1F2A30"/><circle cx="-9" cy="6" r="4.5" fill="#222"/><circle cx="9" cy="6" r="4.5" fill="#222"/><rect x="-12" y="-24" width="20" height="7" rx="1" fill="#B48A5A"/></g>
+      </svg>
+      <figcaption class="hand">Il mio giro, con la cassetta sul tetto.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="come" id="come">
+  <div class="wrap">
+    <h2 class="title">Come si fa una richiesta</h2>
+    <ol class="steps">
+      <li><b>1</b><h3>Scegli i prodotti</h3><p>Guarda cosa c’è nel mese e indica quante confezioni vuoi. Non è un acquisto: è una richiesta.</p></li>
+      <li><b>2</b><h3>Indica la tua zona</h3><p>Scegli la zona e scrivi l’indirizzo. Così so in quale giro di consegne metterti.</p></li>
+      <li><b>3</b><h3>Mandami il messaggio</h3><p>Parte già scritto su WhatsApp o per e-mail. Ti rispondo con disponibilità, prezzo e giorno in cui passo.</p></li>
+    </ol>
+  </div>
+</section>
+
+<section class="chi" id="chi">
+  <div class="wrap chi-grid">
+    <div>
+      <h2 class="title">Chi sono</h2>
+      <p class="big">«Mi piace sapere dove va a finire quello che produco.»</p>
+      <p>La Graziosa è la mia azienda agricola. Allevo le capre e le galline, coltivo l’orto, il frutteto e lo zafferano, e i formaggi li faccio io, con il latte di ogni mattina.</p>
+      <p>Per questo le consegne le faccio di persona: è il modo più semplice per portarti le cose quando sono buone, e per conoscere chi le mangia.</p>
+      <a class="btn btn-ink" id="ig-link" href="https://www.instagram.com/az.agricola_la.graziosa/" target="_blank" rel="noopener">Seguimi su Instagram</a>
+    </div>
+    <ul class="quaderno" aria-label="Cosa c’è in fattoria">
+      <li><b>Le capre</b><span>latte per caprini, ricotta e formaggio stagionato</span></li>
+      <li><b>Le galline</b><span>uova di tanti colori, a seconda di chi le fa</span></li>
+      <li><b>Orto e frutteto</b><span>verdura di stagione, ciliegie e pesche</span></li>
+      <li><b>Lo zafferano</b><span>fiori raccolti a mano all’alba, in autunno</span></li>
+      <li><b>Il bosco</b><span>porcini, quando decide lui</span></li>
+    </ul>
+  </div>
+</section>
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-grid">
+    <div class="foot-brand"><svg aria-hidden="true"><use href="#logo"/></svg><p>Azienda agricola, produzioni artigianali.<br>Formaggi di capra e prodotti della terra.</p></div>
+    <div><h3>Contatti</h3><p id="foot-contacts">WhatsApp ed e-mail in arrivo</p><p><a href="https://www.instagram.com/az.agricola_la.graziosa/" target="_blank" rel="noopener">Instagram @az.agricola_la.graziosa</a></p></div>
+    <div><h3>Consegne</h3><p>A mano, nella mia zona, nei giorni del giro. Niente spedizioni con corriere.</p></div>
+  </div>
+  <p class="wrap legal">Sito dimostrativo: prodotti, stagioni, zone e giorni di consegna sono da confermare. <a href="/privacy/">Informativa privacy</a></p>
+</footer>
+
+<aside class="drawer" id="drawer" aria-label="La tua richiesta" hidden></aside>
+<div class="veil" id="veil" hidden></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" hidden></div>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+<script type="importmap">{ "imports": { "three": "/vendor/three.module.min.js", "three/addons/": "/vendor/addons/" } }</script>
+<script type="module" src="/js/hero3d.js"></script>
+<script type="module" src="/js/shop.js"></script>
+<script>if ("serviceWorker" in navigator) navigator.serviceWorker.getRegistrations().then((r) => r.forEach((x) => x.update()));</script>
+</body>
+</html>

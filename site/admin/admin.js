@@ -1,7 +1,7 @@
 // La Graziosa · Gestione — andamento del sito, richieste con popup, ordini con distanza, clienti, agenda con 4 promemoria, notifiche push
 const { url: SB_URL, key: SB_KEY } = window.GZ_CONFIG;
 const sb = window.supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, storageKey: "gz-admin", autoRefreshToken: true } });
-const DOMAIN = "lagraziosa.app";
+const DOMAIN = "lagraziosa.app", BUCKET = "graziosa-attivita";
 const $ = (s, r = document) => r.querySelector(s);
 function h(tag, attrs, ...kids) { const el = document.createElement(tag); for (const [k, v] of Object.entries(attrs || {})) { if (v == null || v === false) continue; if (k === "class") el.className = v; else if (k === "style" && typeof v === "object") Object.entries(v).forEach(([sk, sv]) => sk.startsWith("--") ? el.style.setProperty(sk, sv) : (el.style[sk] = sv)); else if (k.startsWith("on")) el.addEventListener(k.slice(2), v); else if (k in el && typeof v !== "string") el[k] = v; else el.setAttribute(k, v === true ? "" : v); } kids.flat(Infinity).forEach((c) => { if (c != null && c !== false) el.append(c.nodeType ? c : document.createTextNode(String(c))); }); return el; }
 const svgUse = (id, cls) => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); if (cls) s.setAttribute("class", cls); s.setAttribute("aria-hidden", "true"); const u = document.createElementNS("http://www.w3.org/2000/svg", "use"); u.setAttribute("href", "#" + id); s.append(u); return s; };
@@ -202,14 +202,14 @@ async function viewAgenda(box, openId) {
   const a = new Date(mese.getFullYear(), mese.getMonth(), 1), b = new Date(mese.getFullYear(), mese.getMonth() + 1, 1);
   const start = new Date(a); start.setDate(1 - ((a.getDay() + 6) % 7)); const end = new Date(start); end.setDate(start.getDate() + 42);
   const [{ data: evs, error }, { data: next }] = await Promise.all([
-    sb.from("gz_events").select("*, gz_reminders(minutes_before)").gte("starts_at", start.toISOString()).lt("starts_at", end.toISOString()).order("starts_at"),
+    sb.from("gz_events").select("*, gz_reminders(minutes_before), gz_event_files(id)").gte("starts_at", start.toISOString()).lt("starts_at", end.toISOString()).order("starts_at"),
     sb.from("gz_events").select("*").gte("starts_at", new Date(Date.now() - 3600e3).toISOString()).eq("done", false).order("starts_at").limit(6)]);
   if (error) throw error;
   const byDay = {}; evs.forEach((e) => (byDay[ymd(new Date(e.starts_at))] ||= []).push(e));
   const today = ymd(new Date());
   const cells = []; for (let i = 0; i < 42; i++) { const d = new Date(start); d.setDate(start.getDate() + i); const k = ymd(d), n = (byDay[k] || []).length;
     cells.push(h("button", { class: "day" + (d.getMonth() !== mese.getMonth() ? " out" : "") + (k === today ? " today" : "") + (k === giorno ? " sel" : ""), "aria-label": `${dataLunga(d)}${n ? `, ${n} attività` : ""}`, "aria-pressed": k === giorno ? "true" : "false", onclick: () => { giorno = k; route(); } }, d.getDate(), h("span", { class: "dots" }, Array.from({ length: Math.min(n, 3) }, () => h("i"))))); }
-  const evRow = (e) => { const d = new Date(e.starts_at); return h("button", { class: "ev" + (e.done ? " done" : ""), onclick: () => editEvent(e) }, h("time", {}, e.all_day ? "tutto" : hm(d)), h("h3", {}, e.title), h("p", {}, [e.place, (e.gz_reminders || []).length ? `🔔 ${(e.gz_reminders || []).length} promemoria` : null].filter(Boolean).join(" · ") || " ")); };
+  const evRow = (e) => { const d = new Date(e.starts_at); return h("button", { class: "ev" + (e.done ? " done" : ""), onclick: () => editEvent(e) }, h("time", {}, e.all_day ? "tutto" : hm(d)), h("h3", {}, e.title), h("p", {}, [e.place, (e.gz_reminders || []).length ? `🔔 ${(e.gz_reminders || []).length} promemoria` : null, (e.gz_event_files || []).length ? `📎 ${(e.gz_event_files || []).length}` : null].filter(Boolean).join(" · ") || " ")); };
   const sel = new Date(giorno + "T12:00:00"), dayEvs = byDay[giorno] || [];
   box.replaceChildren(h("div", { class: "ag" },
     h("section", { class: "card" }, h("div", { class: "cal-head" }, h("button", { class: "btn sm", "aria-label": "Mese precedente", onclick: () => { mese = new Date(mese.getFullYear(), mese.getMonth() - 1, 1); route(); } }, "‹"), h("h2", {}, `${MESI[mese.getMonth()]} ${mese.getFullYear()}`), h("button", { class: "btn sm", "aria-label": "Mese successivo", onclick: () => { mese = new Date(mese.getFullYear(), mese.getMonth() + 1, 1); route(); } }, "›"), h("button", { class: "btn sm", onclick: () => { mese = new Date(); mese.setDate(1); giorno = today; route(); } }, "Oggi")),
@@ -228,6 +228,26 @@ async function editEvent(e, pre = {}) {
     place: h("input", { value: e?.place || pre.place || "", maxLength: 200, placeholder: "Facoltativo" }), notes: h("textarea", { rows: 3, maxLength: 2000 }, e?.notes || pre.notes || "") };
   const cur = e ? (e.gz_reminders || []).map((r) => r.minutes_before).sort((a, b) => a - b) : [1440, 60];
   const rems = Array.from({ length: 4 }, (_, i) => h("select", { "aria-label": `Promemoria ${i + 1}` }, REM_OPTS.map(([v, l]) => h("option", { value: v ?? "", selected: (cur[i] ?? null) === v }, l))));
+  // allegati: foto, video, file audio e registrazioni fatte sul momento
+  const { data: filesDb } = e ? await sb.from("gz_event_files").select("*").eq("event_id", e.id).order("created_at") : { data: [] };
+  const files = filesDb || [], pending = [], allegati = h("ul", { class: "files" });
+  const kb = (n) => (n > 1048576 ? (n / 1048576).toFixed(1).replace(".", ",") + " MB" : Math.max(1, Math.round(n / 1024)) + " KB");
+  const tipo = (m) => (/^image/.test(m || "") ? "Foto" : /^video/.test(m || "") ? "Video" : /^audio/.test(m || "") ? "Audio" : "File");
+  const drawFiles = () => allegati.replaceChildren(
+    ...files.map((fl) => { const prev = h("div", { class: "prev" }); return h("li", {}, h("div", { class: "file-row" },
+      h("button", { type: "button", class: "file-open", onclick: async () => { if (prev.childNodes.length) return prev.replaceChildren(); const { data, error } = await sb.storage.from(BUCKET).createSignedUrl(fl.path, 3600); if (error) return toast("Non riesco ad aprirlo"); const u = data.signedUrl; prev.replaceChildren(/^image/.test(fl.mime || "") ? h("img", { src: u, alt: fl.name }) : /^video/.test(fl.mime || "") ? h("video", { src: u, controls: true, playsInline: true }) : /^audio/.test(fl.mime || "") ? h("audio", { src: u, controls: true }) : h("a", { href: u, target: "_blank", rel: "noopener" }, "Apri il file")); } }, h("b", {}, tipo(fl.mime)), h("span", {}, fl.name), h("small", {}, kb(fl.size || 0))),
+      h("button", { type: "button", class: "file-x", "aria-label": "Elimina " + fl.name, onclick: async (x) => { const b = x.currentTarget; if (b.dataset.ok !== "1") { b.dataset.ok = "1"; b.textContent = "Elimina?"; return; } await sb.storage.from(BUCKET).remove([fl.path]); await sb.from("gz_event_files").delete().eq("id", fl.id); files.splice(files.indexOf(fl), 1); drawFiles(); } }, "×")), prev); }),
+    ...pending.map((pf, i) => h("li", {}, h("div", { class: "file-row" }, h("div", { class: "file-open" }, h("b", {}, tipo(pf.type)), h("span", {}, pf.name), h("small", {}, kb(pf.size) + " · si carica quando salvi")), h("button", { type: "button", class: "file-x", "aria-label": "Togli " + pf.name, onclick: () => { pending.splice(i, 1); drawFiles(); } }, "×")))));
+  const pick = h("input", { type: "file", multiple: true, accept: "image/*,video/*,audio/*", hidden: true, onchange: (x) => { for (const fl of x.target.files) { if (fl.size > 50 * 1048576) toast(`${fl.name}: troppo grande (massimo 50 MB)`); else pending.push(fl); } x.target.value = ""; drawFiles(); } });
+  let rec = null, chunks = [], tick = null;
+  const recBtn = h("button", { type: "button", class: "btn", onclick: async () => {
+    if (rec) return rec.stop();
+    try { const stream = await navigator.mediaDevices.getUserMedia({ audio: true }); chunks = []; rec = new MediaRecorder(stream); const t0 = Date.now();
+      rec.ondataavailable = (ev) => ev.data.size && chunks.push(ev.data);
+      rec.onstop = () => { stream.getTracks().forEach((t) => t.stop()); clearInterval(tick); const type = (rec.mimeType || "audio/webm").split(";")[0], ext = /mp4/.test(type) ? "m4a" : /ogg/.test(type) ? "ogg" : "webm", d = new Date(); pending.push(new File(chunks, `registrazione-${ymd(d)}-${hm(d).replace(":", "")}.${ext}`, { type })); rec = null; recBtn.textContent = "Registra audio"; recBtn.classList.remove("rec"); drawFiles(); };
+      rec.start(); recBtn.classList.add("rec"); recBtn.textContent = "Ferma la registrazione (0:00)"; tick = setInterval(() => { const sec = Math.floor((Date.now() - t0) / 1000); recBtn.textContent = `Ferma la registrazione (${Math.floor(sec / 60)}:${pad(sec % 60)})`; }, 500);
+    } catch (x) { toast("Microfono non disponibile: consenti l’accesso al microfono."); } } }, "Registra audio");
+  drawFiles();
   const err = h("p", { class: "err", role: "alert" });
   const save = h("button", { class: "btn pri", type: "submit" }, e ? "Salva" : "Crea attività");
   const form = h("form", { class: "panel", role: "dialog", "aria-modal": "true", "aria-label": e ? "Modifica attività" : "Nuova attività", onsubmit: async (ev) => {
@@ -243,8 +263,13 @@ async function editEvent(e, pre = {}) {
       const mins = [...new Set(rems.map((x) => x.value).filter((v) => v !== "").map(Number))];
       await sb.from("gz_reminders").delete().eq("event_id", id);
       if (mins.length) { const { error } = await sb.from("gz_reminders").insert(mins.map((m) => ({ event_id: id, minutes_before: m, remind_at: new Date().toISOString() }))); if (error) throw error; }
+      if (rec) { rec.stop(); await new Promise((r) => setTimeout(r, 300)); }
+      let falliti = 0; if (pending.length) save.textContent = "Carico i file…";
+      for (const pf of pending) { const safe = pf.name.normalize("NFKD").replace(/[^\w.\-]+/g, "_").slice(-80), path = `${id}/${crypto.randomUUID()}-${safe}`;
+        const { error: ue } = await sb.storage.from(BUCKET).upload(path, pf, { contentType: pf.type || "application/octet-stream" }); if (ue) { console.error(ue); falliti++; continue; }
+        await sb.from("gz_event_files").insert({ event_id: id, path, name: pf.name.slice(0, 160), mime: pf.type || null, size: pf.size, created_by: me.user_id }); }
       closeLayer(); giorno = f.date.value; const d = new Date(giorno + "T12:00:00"); mese = new Date(d.getFullYear(), d.getMonth(), 1);
-      toast(mins.length ? `Salvata, con ${mins.length} promemoria` : "Attività salvata");
+      toast(falliti ? `Salvata, ma ${falliti} file non caricat${falliti === 1 ? "o" : "i"}: riprova` : mins.length ? `Salvata, con ${mins.length} promemoria` : "Attività salvata");
       if (view === "agenda") { history.replaceState(null, "", "#agenda"); route(); } else location.hash = "#agenda";
     } catch (x) { err.textContent = x.message || "Non salvata, riprova."; save.disabled = false; } } },
     h("div", { class: "panel-head" }, h("h2", {}, e ? "Attività" : "Nuova attività"), h("button", { class: "x", type: "button", "aria-label": "Chiudi", onclick: closeLayer }, "×")),
@@ -253,10 +278,12 @@ async function editEvent(e, pre = {}) {
     h("div", { class: "two" }, h("label", { class: "field" }, h("span", {}, "Dalle"), f.time), h("label", { class: "field" }, h("span", {}, "Alle (facoltativo)"), f.end)),
     h("label", { class: "field" }, h("span", {}, "Dove"), f.place),
     h("label", { class: "field" }, h("span", {}, "Note"), f.notes),
+    h("section", {}, h("h3", { class: "sec-t" }, "Foto, video e audio"), allegati, pick,
+      h("div", { class: "btns" }, h("button", { type: "button", class: "btn", onclick: () => pick.click() }, "Aggiungi foto, video o audio"), recBtn), h("p", { class: "hint" }, "Fino a 50 MB per file. Li vede solo chi entra in questa area.")),
     h("section", {}, h("h3", { class: "sec-t" }, "Promemoria con notifica sul telefono (fino a 4)"), h("div", { class: "rems" }, rems.map((r, i) => h("div", { class: "rem" }, h("b", {}, i + 1), r)))),
     err, h("div", { class: "btns" }, save,
       e ? h("button", { class: "btn", type: "button", onclick: async () => { await sb.from("gz_events").update({ done: !e.done }).eq("id", e.id); closeLayer(); toast(e.done ? "Riaperta" : "Fatto!"); route(); } }, e.done ? "Segna da fare" : "Segna come fatta") : null,
-      e ? h("button", { class: "btn danger ghost", type: "button", onclick: async (x) => { if (x.target.dataset.ok !== "1") { x.target.dataset.ok = "1"; x.target.textContent = "Tocca di nuovo per eliminare"; return; } await sb.from("gz_events").delete().eq("id", e.id); closeLayer(); toast("Attività eliminata"); route(); } }, "Elimina") : null));
+      e ? h("button", { class: "btn danger ghost", type: "button", onclick: async (x) => { if (x.target.dataset.ok !== "1") { x.target.dataset.ok = "1"; x.target.textContent = "Tocca di nuovo per eliminare"; return; } if (files.length) await sb.storage.from(BUCKET).remove(files.map((x) => x.path)); await sb.from("gz_events").delete().eq("id", e.id); closeLayer(); toast("Attività eliminata"); route(); } }, "Elimina") : null));
   layer(form); if (!e) f.title.focus();
 }
 

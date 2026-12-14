@@ -29,3 +29,15 @@ drop policy if exists gz_cust_all on public.gz_customers; create policy gz_cust_
 drop policy if exists gz_ord_all on public.gz_orders; create policy gz_ord_all on public.gz_orders for all to authenticated using (public.gz_is_staff()) with check (public.gz_is_staff());
 revoke all on public.gz_settings, public.gz_customers, public.gz_orders from anon;
 grant select, insert, update, delete on public.gz_settings, public.gz_customers, public.gz_orders to authenticated;
+
+-- allegati delle attività in agenda (foto, video, audio): bucket privato graziosa-attivita + tabella
+create table if not exists public.gz_event_files (
+  id uuid primary key default gen_random_uuid(), event_id uuid not null references public.gz_events(id) on delete cascade,
+  path text not null unique, name text not null, mime text, size bigint, created_by uuid, created_at timestamptz not null default now());
+create index if not exists gz_event_files_ev on public.gz_event_files (event_id);
+alter table public.gz_event_files enable row level security;
+create policy gz_evf_all on public.gz_event_files for all to authenticated using (public.gz_is_staff()) with check (public.gz_is_staff());
+insert into storage.buckets(id, name, public, file_size_limit) values ('graziosa-attivita','graziosa-attivita',false,52428800) on conflict do nothing;
+create policy "graziosa attivita leggi" on storage.objects for select to authenticated using (bucket_id = 'graziosa-attivita' and public.gz_is_staff());
+create policy "graziosa attivita carica" on storage.objects for insert to authenticated with check (bucket_id = 'graziosa-attivita' and public.gz_is_staff());
+create policy "graziosa attivita elimina" on storage.objects for delete to authenticated using (bucket_id = 'graziosa-attivita' and public.gz_is_staff());

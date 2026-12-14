@@ -1,4 +1,4 @@
-// La Graziosa · Gestione — andamento del sito, richieste con popup, ordini con distanza, clienti, agenda con 5 promemoria, notifiche push
+// La Graziosa · Gestione — andamento del sito, richieste con popup, ordini con distanza, clienti, agenda con 4 promemoria, notifiche push
 const { url: SB_URL, key: SB_KEY } = window.GZ_CONFIG;
 const sb = window.supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, storageKey: "gz-admin", autoRefreshToken: true } });
 const DOMAIN = "lagraziosa.app";
@@ -20,7 +20,7 @@ const STATI = { nuova: "Ricevuta", vista: "Ricevuta", risposta: "Risposto", rich
 const OSTATI = { da_preparare: "Da preparare", pronto: "Pronto", in_consegna: "In consegna", consegnato: "Consegnato", annullato: "Annullato" };
 const REM_OPTS = [[null, "Nessuno"], [0, "All'ora dell'attività"], [5, "5 minuti prima"], [15, "15 minuti prima"], [30, "30 minuti prima"], [60, "1 ora prima"], [120, "2 ore prima"], [180, "3 ore prima"], [1440, "1 giorno prima"], [2880, "2 giorni prima"], [10080, "1 settimana prima"]];
 
-let me = null, view = "andamento", newCount = 0, chan = null;
+let me = null, view = "andamento", newCount = 0, chan = null, unlocked = false, hiddenAt = 0;
 
 // ---------------- accesso ----------------
 function renderLogin(mode = "login", msg = "") {
@@ -39,7 +39,7 @@ function renderLogin(mode = "login", msg = "") {
       }
       const { error } = await sb.auth.signInWithPassword({ email: `${u.toLowerCase()}@${DOMAIN}`, password: pass.value });
       if (error) throw new Error(mode === "login" ? "Nome utente o password non corretti." : error.message);
-      await start();
+      unlocked = true; await start();
     } catch (x) {
       err.textContent = ({ UTENTE_SCONOSCIUTO: "Questo nome utente non esiste.", GIA_ATTIVO: "L’account è già attivo: usa «Entra».", PASSWORD_CORTA: "La password deve avere almeno 8 caratteri." })[x.code] || x.message; go.disabled = false;
     } } },
@@ -50,6 +50,28 @@ function renderLogin(mode = "login", msg = "") {
     err, go,
     h("button", { type: "button", class: "login-switch", onclick: () => renderLogin(mode === "login" ? "first" : "login") }, mode === "login" ? "Primo accesso? Imposta la password" : "Ho già la password"));
   $("#app").replaceChildren(h("div", { class: "login" }, form)); user.focus();
+}
+
+// ---------------- blocco con Face ID o impronta (protezione di questo dispositivo, non sostituisce la password) ----------------
+const LOCK_KEY = "gz-lock";
+const lockGet = () => { try { return JSON.parse(localStorage.getItem(LOCK_KEY) || "null"); } catch (e) { return null; } };
+const lockOn = () => { const l = lockGet(); return !!(l && me && l.user === me.user_id); };
+const rnd = (n) => crypto.getRandomValues(new Uint8Array(n));
+const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+async function lockAvailable() { try { return !!(window.PublicKeyCredential && (await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable())); } catch (e) { return false; } }
+async function lockEnable() {
+  const cred = await navigator.credentials.create({ publicKey: { challenge: rnd(32), rp: { name: "La Graziosa · Gestione" }, user: { id: new TextEncoder().encode(me.user_id), name: me.username, displayName: me.display_name },
+    pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }], authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required", residentKey: "discouraged" }, timeout: 60000, attestation: "none" } });
+  localStorage.setItem(LOCK_KEY, JSON.stringify({ id: b64u(cred.rawId), user: me.user_id }));
+}
+async function lockCheck() { const l = lockGet(); await navigator.credentials.get({ publicKey: { challenge: rnd(32), allowCredentials: [{ type: "public-key", id: b64(l.id) }], userVerification: "required", timeout: 60000 } }); }
+function renderLock() {
+  closeLayer();
+  const err = h("p", { class: "err", role: "alert" });
+  const go = h("button", { class: "btn pri", type: "button", onclick: async () => { err.textContent = ""; go.disabled = true; try { await lockCheck(); unlocked = true; await start(); } catch (e) { err.textContent = "Non riconosciuto. Riprova, oppure entra con la password."; go.disabled = false; } } }, "Sblocca con Face ID o impronta");
+  $("#app").replaceChildren(h("div", { class: "login" }, h("div", { class: "login-card" }, svgUse("logo"), h("h1", {}, "App bloccata"), h("p", { class: "sub" }, `Ciao ${me.display_name}, sblocca per continuare`), err, go,
+    h("button", { type: "button", class: "login-switch", onclick: async () => { await sb.auth.signOut(); me = null; renderLogin(); } }, "Entra con la password"))));
+  go.focus();
 }
 
 // ---------------- struttura ----------------
@@ -204,7 +226,7 @@ async function editEvent(e, pre = {}) {
     time: h("input", { type: "time", value: s ? hm(s) : pre.time || "09:00" }), end: h("input", { type: "time", value: en ? hm(en) : "" }), allDay: h("input", { type: "checkbox", checked: !!e?.all_day }),
     place: h("input", { value: e?.place || pre.place || "", maxLength: 200, placeholder: "Facoltativo" }), notes: h("textarea", { rows: 3, maxLength: 2000 }, e?.notes || pre.notes || "") };
   const cur = e ? (e.gz_reminders || []).map((r) => r.minutes_before).sort((a, b) => a - b) : [1440, 60];
-  const rems = Array.from({ length: 5 }, (_, i) => h("select", { "aria-label": `Promemoria ${i + 1}` }, REM_OPTS.map(([v, l]) => h("option", { value: v ?? "", selected: (cur[i] ?? null) === v }, l))));
+  const rems = Array.from({ length: 4 }, (_, i) => h("select", { "aria-label": `Promemoria ${i + 1}` }, REM_OPTS.map(([v, l]) => h("option", { value: v ?? "", selected: (cur[i] ?? null) === v }, l))));
   const err = h("p", { class: "err", role: "alert" });
   const save = h("button", { class: "btn pri", type: "submit" }, e ? "Salva" : "Crea attività");
   const form = h("form", { class: "panel", role: "dialog", "aria-modal": "true", "aria-label": e ? "Modifica attività" : "Nuova attività", onsubmit: async (ev) => {
@@ -230,7 +252,7 @@ async function editEvent(e, pre = {}) {
     h("div", { class: "two" }, h("label", { class: "field" }, h("span", {}, "Dalle"), f.time), h("label", { class: "field" }, h("span", {}, "Alle (facoltativo)"), f.end)),
     h("label", { class: "field" }, h("span", {}, "Dove"), f.place),
     h("label", { class: "field" }, h("span", {}, "Note"), f.notes),
-    h("section", {}, h("h3", { class: "sec-t" }, "Promemoria sul telefono (fino a 5)"), h("div", { class: "rems" }, rems.map((r, i) => h("div", { class: "rem" }, h("b", {}, i + 1), r)))),
+    h("section", {}, h("h3", { class: "sec-t" }, "Promemoria con notifica sul telefono (fino a 4)"), h("div", { class: "rems" }, rems.map((r, i) => h("div", { class: "rem" }, h("b", {}, i + 1), r)))),
     err, h("div", { class: "btns" }, save,
       e ? h("button", { class: "btn", type: "button", onclick: async () => { await sb.from("gz_events").update({ done: !e.done }).eq("id", e.id); closeLayer(); toast(e.done ? "Riaperta" : "Fatto!"); route(); } }, e.done ? "Segna da fare" : "Segna come fatta") : null,
       e ? h("button", { class: "btn danger ghost", type: "button", onclick: async (x) => { if (x.target.dataset.ok !== "1") { x.target.dataset.ok = "1"; x.target.textContent = "Tocca di nuovo per eliminare"; return; } await sb.from("gz_events").delete().eq("id", e.id); closeLayer(); toast("Attività eliminata"); route(); } }, "Elimina") : null));
@@ -382,7 +404,7 @@ async function viewSettings(box) {
   const inst = h("section", { class: "card" }, h("h2", {}, "Installa l’app sul telefono"), standalone ? h("p", {}, "Stai già usando l’app installata.") : [
     h("p", {}, h("b", {}, "iPhone: "), "apri questa pagina con Safari, tocca Condividi e poi «Aggiungi alla schermata Home». Aprila dall’icona e attiva le notifiche."),
     h("p", {}, h("b", {}, "Android: "), "apri con Chrome, tocca i tre puntini e poi «Installa app».")]);
-  const out = h("section", { class: "card" }, h("h2", {}, "Account"), h("p", {}, `Sei entrato come ${me.username} (${me.role === "tecnico" ? "Tecnico" : "Admin"}).`), h("div", { class: "btns" }, h("button", { class: "btn", onclick: async () => { await sb.auth.signOut(); me = null; renderLogin(); } }, "Esci")));
+  const out = h("section", { class: "card" }, h("h2", {}, "Account"), h("p", {}, `Sei entrato come ${me.username} (${me.role === "tecnico" ? "Tecnico" : "Admin"}).`), h("div", { class: "btns" }, h("button", { class: "btn", onclick: async () => { await sb.auth.signOut(); me = null; unlocked = false; renderLogin(); } }, "Esci")));
   const sede = await farm(); const sedeIn = h("input", { value: sede?.indirizzo || "", placeholder: "Via, numero, paese", maxLength: 200 });
   const sedeCard = h("section", { class: "card" }, h("h2", {}, "Da dove partono le consegne"), h("p", { class: "hint" }, "L’indirizzo della fattoria serve a calcolare i chilometri di ogni consegna."),
     h("label", { class: "field" }, h("span", {}, "Indirizzo della fattoria"), sedeIn), sede?.lat ? h("span", { class: "pill ok" }, "Posizione trovata") : h("span", { class: "pill" }, "Da impostare"),
@@ -393,6 +415,24 @@ async function viewSettings(box) {
       h("li", {}, h("span", {}, "Telefoni con notifiche"), h("b", {}, s.devices)),
       h("li", {}, h("span", {}, "Copia delle richieste per e-mail"), h("span", { class: "pill" + (s.mail ? " ok" : "") }, s.mail ? `Attiva${s.notify_emails ? " · " + s.notify_emails : ""}` : "Da collegare")),
       (s.staff || []).map((u) => h("li", {}, h("span", {}, `${u.username} · ${u.role === "tecnico" ? "Tecnico" : "Admin"}`), h("span", { class: "pill" + (u.claimed_at ? " ok" : "") }, u.claimed_at ? "Account attivo" : "Primo accesso da fare")))))); } catch (e) {}
+  const bioOk = await lockAvailable(), bioOn = lockOn();
+  const sicurezza = h("section", { class: "card" }, h("h2", {}, "Face ID o impronta"), h("span", { class: "pill" + (bioOn ? " ok" : "") }, bioOn ? "Attivo su questo dispositivo" : "Non attivo"),
+    h("p", { class: "hint" }, bioOk ? "Quando è attivo, ogni volta che apri l’app (o torni dopo qualche minuto) ti chiede il volto o l’impronta. Vale solo per questo dispositivo e non sostituisce la password." : "Questo dispositivo o questo browser non ha Face ID o impronta disponibili. Su iPhone installa prima l’app nella schermata Home."),
+    bioOk || bioOn ? h("div", { class: "btns" }, h("button", { class: "btn" + (bioOn ? "" : " pri"), onclick: async (e) => { e.target.disabled = true; try { if (bioOn) { localStorage.removeItem(LOCK_KEY); toast("Blocco disattivato"); } else { await lockEnable(); unlocked = true; toast("Blocco attivato"); } route(); } catch (x) { toast("Non attivato: riprova"); e.target.disabled = false; } } }, bioOn ? "Disattiva" : "Attiva Face ID o impronta")) : null);
+  const pw = { old: h("input", { type: "password", autocomplete: "current-password", required: true }), n1: h("input", { type: "password", autocomplete: "new-password", required: true, minLength: 8 }), n2: h("input", { type: "password", autocomplete: "new-password", required: true, minLength: 8 }) };
+  const pwErr = h("p", { class: "err", role: "alert" }), pwGo = h("button", { class: "btn pri", type: "submit" }, "Cambia password");
+  const cambio = h("form", { class: "card", onsubmit: async (ev) => { ev.preventDefault(); pwErr.textContent = "";
+    if (pw.n1.value !== pw.n2.value) { pwErr.textContent = "Le due password nuove non coincidono."; return; }
+    if (pw.n1.value.length < 8) { pwErr.textContent = "La nuova password deve avere almeno 8 caratteri."; return; }
+    if (pw.n1.value === pw.old.value) { pwErr.textContent = "La nuova password deve essere diversa da quella attuale."; return; }
+    pwGo.disabled = true;
+    const { error: e1 } = await sb.auth.signInWithPassword({ email: `${me.username.toLowerCase()}@${DOMAIN}`, password: pw.old.value });
+    if (e1) { pwErr.textContent = "La password attuale non è corretta."; pwGo.disabled = false; return; }
+    const { error: e2 } = await sb.auth.updateUser({ password: pw.n1.value });
+    if (e2) { pwErr.textContent = "Password non cambiata: " + (/weak|short/i.test(e2.message) ? "è troppo semplice." : "riprova."); pwGo.disabled = false; return; }
+    pw.old.value = pw.n1.value = pw.n2.value = ""; pwGo.disabled = false; toast("Password cambiata"); } },
+    h("h2", {}, "Cambia password"), h("label", { class: "field" }, h("span", {}, "Password attuale"), pw.old), h("label", { class: "field" }, h("span", {}, "Nuova password (almeno 8 caratteri)"), pw.n1), h("label", { class: "field" }, h("span", {}, "Ripeti la nuova password"), pw.n2), pwErr, h("div", { class: "btns" }, pwGo));
+  parts.push(sicurezza, cambio);
   parts.push(out);
   box.replaceChildren(h("div", { class: "set" }, parts));
 }
@@ -403,9 +443,10 @@ async function start() {
   if (!session) return renderLogin();
   const { data: st } = await sb.from("gz_staff").select("id, user_id, username, display_name, role").eq("user_id", session.user.id).maybeSingle();
   if (!st) { await sb.auth.signOut(); return renderLogin("login", "Questo account non è abilitato."); }
-  me = st; await refreshBadge(); live(); swReg().catch(() => {}); route();
+  me = st; if (lockOn() && !unlocked) return renderLock();
+  await refreshBadge(); live(); swReg().catch(() => {}); route();
 }
 addEventListener("hashchange", () => { closeLayer(); route(); });
 navigator.serviceWorker?.addEventListener("message", (e) => { if (e.data?.type === "open") location.hash = new URL(e.data.url, location.origin).hash; if (e.data?.type === "push") refreshBadge(); });
-document.addEventListener("visibilitychange", () => { if (!document.hidden && me) refreshBadge(); });
+document.addEventListener("visibilitychange", () => { if (document.hidden) { hiddenAt = Date.now(); return; } if (!me) return; if (lockOn() && unlocked && hiddenAt && Date.now() - hiddenAt > 3 * 60 * 1000) { unlocked = false; return renderLock(); } if (unlocked || !lockOn()) refreshBadge(); });
 start();

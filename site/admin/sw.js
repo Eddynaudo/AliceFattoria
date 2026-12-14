@@ -1,5 +1,5 @@
 // La Graziosa — app di gestione: notifiche push e apertura veloce
-const CACHE = "gz-admin-v8";
+const CACHE = "gz-admin-v9";
 const SHELL = ["/admin/", "/admin/admin.css", "/admin/admin.js", "/admin/config.js", "/admin/vendor/supabase-2.45.4.js", "/admin/icon-192.png"];
 self.addEventListener("install", (e) => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).catch(() => {})); });
 self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x !== CACHE).map((x) => caches.delete(x)))).then(() => self.clients.claim())));
@@ -7,7 +7,8 @@ self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((k) => P
 self.addEventListener("fetch", (e) => {
   const u = new URL(e.request.url);
   if (e.request.method !== "GET" || u.origin !== location.origin || !u.pathname.startsWith("/admin/")) return;
-  e.respondWith(fetch(e.request).then((r) => { const c = r.clone(); caches.open(CACHE).then((x) => x.put(e.request, c)); return r; }).catch(() => caches.match(e.request).then((r) => r || caches.match("/admin/"))));
+  // "no-cache": chiede sempre al server se il file è cambiato, così gli aggiornamenti arrivano subito
+  e.respondWith(fetch(e.request, { cache: "no-cache" }).then((r) => { const c = r.clone(); caches.open(CACHE).then((x) => x.put(e.request, c)); return r; }).catch(() => caches.match(e.request, { ignoreSearch: true }).then((r) => r || caches.match("/admin/"))));
 });
 // I link che arrivano dal server iniziano con /admin/: li riporto dentro la cartella dove è installata l'app
 const fix = (u) => (/^\/admin\//.test(u || "") ? new URL(self.registration.scope).pathname + u.slice(7) : u);

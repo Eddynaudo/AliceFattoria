@@ -24,4 +24,9 @@ writeFileSync(join(dist, "robots.txt"), "User-agent: *\nDisallow: /\n");
 writeFileSync(join(dist, "404.html"), '<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><meta http-equiv="refresh" content="0;url=' + HOME + '"><title>La Graziosa</title><a href="' + HOME + '">Torna alla fattoria</a>');
 writeFileSync(join(dist, ".nojekyll"), "");
 if (process.env.SITE_DOMAIN) writeFileSync(join(dist, "CNAME"), process.env.SITE_DOMAIN + "\n");
+// numero di versione sui file che cambiano spesso: il browser li riscarica a ogni pubblicazione invece di tenere la copia vecchia
+const V = Date.now().toString(36);
+for (const [file, re] of [["index.html", /((?:site\.css|js\/shop\.js))"/g], ["admin/index.html", /(admin\/(?:admin\.css|admin\.js|config\.js))"/g], ["privacy/index.html", /(site\.css)"/g]]) {
+  const p = join(dist, file); writeFileSync(p, readFileSync(p, "utf8").replace(re, `$1?v=${V}"`));
+}
 console.log("✓ dist pronta");

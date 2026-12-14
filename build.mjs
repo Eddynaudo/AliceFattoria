@@ -14,7 +14,7 @@ if (BASE) {
     if (e.isDirectory()) { if (e.name !== "vendor") walk(p); return; }
     if (!/\.(html|js|css|json|webmanifest)$/.test(e.name)) return;
     const t = readFileSync(p, "utf8");
-    const n = t.replace(/(["'`(])\/(admin|fonts|icons|vendor|js|data|privacy)\//g, `$1${BASE}/$2/`).replace(/(["'(])\/site\.css/g, `$1${BASE}/site.css`);
+    const n = t.replace(/(["'`])\/(admin|fonts|icons|vendor|js|data|privacy|foto)\//g, `$1${BASE}/$2/`).replace(/(["'(])\/site\.css/g, `$1${BASE}/site.css`);
     if (n !== t) writeFileSync(p, n);
   });
   walk(dist);

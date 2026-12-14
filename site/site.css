@@ -112,7 +112,7 @@ section { scroll-margin-top: 70px; }
 .card-pic:hover img { transform: scale(1.06) rotate(-2deg); }
 .ph { width: 34%; aspect-ratio: 1; border-radius: 50%; border: 2px dashed rgba(243, 235, 218, .35); animation: pulse 1.2s ease-in-out infinite alternate; } @keyframes pulse { to { opacity: .4; } }
 .card-body { padding: 6px 2px 0; display: grid; gap: 3px; align-content: start; }
-.card h3 { font: 400 25px/1.15 var(--mano); color: #F6F3EC; }
+.card h4 { font: 400 25px/1.15 var(--mano); color: #F6F3EC; }
 .fmt { color: #AFB9B4; font-size: 16px; }
 .short { margin-top: 4px; font-size: 17px; color: #DCE0DC; }
 .quando { margin-top: 8px; font-size: 15px; color: var(--gesso); }
@@ -222,7 +222,7 @@ fieldset legend, .field > span { font-weight: 700; font-size: 16px; margin-botto
 @media (max-width: 600px) {
   .grid { grid-template-columns: 1fr; gap: 26px; }
   .card { grid-template-columns: 118px 1fr; grid-template-rows: auto; gap: 14px; align-items: start; }
-  .card h3 { font-size: 22px; }
+  .card h4 { font-size: 22px; }
   .card-foot { margin-top: 10px; }
   .later { grid-template-columns: 1fr; }
 }
@@ -231,3 +231,26 @@ fieldset legend, .field > span { font-weight: 700; font-size: 16px; margin-botto
 .hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
 .btn-send { width: 100%; }
 .sent { text-align: left; } .sent-big { font: 800 28px/1.15 var(--serif); }
+
+/* ---------- foto vere dei prodotti e della fattoria ---------- */
+.cat-title { grid-column: 1 / -1; font: 400 30px/1.1 var(--mano); color: var(--gesso); padding-bottom: 8px; border-bottom: 1.5px dashed rgba(124, 207, 203, .4); margin-top: 18px; }
+.cat-title:first-child { margin-top: 0; }
+.card-pic:has(.foto) { aspect-ratio: 4 / 3; background: #F6F3EC; padding: 7px 7px 7px; border-radius: 3px; box-shadow: 0 12px 24px -14px rgba(0, 0, 0, .7); transform: rotate(-.8deg); overflow: hidden; }
+.card:nth-of-type(even) .card-pic:has(.foto) { transform: rotate(.7deg); }
+.card-pic img.foto { object-fit: cover; border-radius: 2px; }
+.card-pic:hover img.foto { transform: scale(1.04); }
+.sheet-pic.has-foto { background: var(--lavagna); }
+.sheet-pic.has-foto img { object-fit: cover; cursor: default; }
+.chi-foto { margin: 0; position: relative; justify-self: center; max-width: 380px; background: #FBF7EE; padding: 10px 10px 14px; border-radius: 3px; box-shadow: 0 18px 34px -20px rgba(42, 37, 28, .7); transform: rotate(1.4deg); }
+.chi-foto img { display: block; width: 100%; height: auto; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 2px; }
+.chi-foto figcaption, .album figcaption { font: 400 19px/1.25 var(--mano); color: var(--verderame); padding-top: 8px; text-align: center; }
+.chi-due { display: grid; gap: 34px; margin-top: 54px; align-items: start; }
+.album-wrap { margin-top: 64px; }
+.album-wrap h3 { font: 400 30px/1.1 var(--mano); color: var(--verderame); margin-bottom: 18px; }
+.album { display: grid; grid-auto-flow: column; grid-auto-columns: min(72vw, 270px); gap: 18px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 8px 4px 22px; margin: 0 -4px; list-style: none; }
+.album li { scroll-snap-align: start; min-width: 0; }
+.album figure { margin: 0; background: #FBF7EE; padding: 8px 8px 12px; border-radius: 3px; box-shadow: 0 14px 28px -18px rgba(42, 37, 28, .7); }
+.album li:nth-child(odd) figure { transform: rotate(-1deg); } .album li:nth-child(even) figure { transform: rotate(.9deg); }
+.album img { display: block; width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 2px; }
+@media (min-width: 900px) { .chi-due { grid-template-columns: 1fr 1.25fr; gap: 60px; } }
+@media (prefers-reduced-motion: reduce) { .card-pic:hover img.foto { transform: none; } }

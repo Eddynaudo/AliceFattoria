@@ -5,7 +5,7 @@ const $ = (s, r = document) => r.querySelector(s);
 function h(tag, attrs, ...kids) { const el = document.createElement(tag); for (const [k, v] of Object.entries(attrs || {})) { if (v == null || v === false) continue; if (k === "class") el.className = v; else if (k.startsWith("on")) el.addEventListener(k.slice(2), v); else if (k === "style") Object.assign(el.style, v); else if (k in el && typeof v !== "string") el[k] = v; else el.setAttribute(k, v === true ? "" : v); } kids.flat(Infinity).forEach((c) => { if (c != null && c !== false) el.append(c.nodeType ? c : document.createTextNode(String(c))); }); return el; }
 let toastT; const toast = (m) => { const t = $("#toast"); t.textContent = m; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => (t.hidden = true), 2600); };
 
-const UNO = { confezioni: "confezione", pezzi: "pezzo", cestini: "cestino", cassettine: "cassettina", cassette: "cassetta", vasetti: "vasetto", kg: "kg" };
+const UNO = { forme: "forma", confezioni: "confezione", pezzi: "pezzo", cestini: "cestino", cassettine: "cassettina", cassette: "cassetta", vasetti: "vasetto", kg: "kg" };
 const un = (p, q) => (q === 1 ? UNO[p.unita] || p.unita : p.unita);
 const MESI = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
 const [products, cfg] = await Promise.all([fetch("/data/products.json").then((r) => r.json()), fetch("/data/config.json").then((r) => r.json())]);
@@ -36,20 +36,23 @@ function drawMonths() {
   $("#stagione-title").textContent = `Cosa c’è a ${MESI[month - 1]}`;
   const on = $(".mese.is-on"), box = $("#mesi"); if (on) box.scrollLeft = on.offsetLeft - box.clientWidth / 2 + on.clientWidth / 2;
 }
-const pic = (p) => thumbs[p.id] ? h("img", { src: thumbs[p.id], alt: "" }) : h("span", { class: "ph" });
+const pic = (p) => p.foto ? h("img", { class: "foto", src: p.foto, alt: "", loading: "lazy", decoding: "async" }) : thumbs[p.id] ? h("img", { src: thumbs[p.id], alt: "" }) : h("span", { class: "ph" });
 const stepper = (p, cls = "") => { const q = req[p.id] || 0; return h("div", { class: "qty " + cls }, h("button", { type: "button", "aria-label": `Togli una unità di ${p.nome}`, onclick: () => setQty(p.id, q - 1) }, "−"), h("output", { "aria-live": "polite" }, q), h("button", { type: "button", "aria-label": `Aggiungi una unità di ${p.nome}`, onclick: () => setQty(p.id, q + 1) }, "+")); };
 function drawGrid() {
   const inSeason = products.filter((p) => p.mesi.includes(month)), off = products.filter((p) => !p.mesi.includes(month));
-  $("#grid").replaceChildren(...(inSeason.length ? inSeason.map((p) => h("article", { class: "card" },
+  const cats = [...new Set(inSeason.map((p) => p.categoria))];
+  const card = (p) => h("article", { class: "card" },
     h("button", { type: "button", class: "card-pic", onclick: () => openProduct(p), "aria-label": `Apri la scheda di ${p.nome}` }, pic(p)),
-    h("div", { class: "card-body" }, h("h3", {}, p.nome), h("p", { class: "fmt" }, p.formato), h("p", { class: "short" }, p.breve), h("p", { class: "quando" }, quando(p.mesi)),
-      h("div", { class: "card-foot" }, req[p.id] ? [stepper(p), h("span", { class: "in-req" }, `${un(p, req[p.id])} nella richiesta`)] : h("button", { type: "button", class: "add", onclick: () => { setQty(p.id, 1); toast(`${p.nome}: aggiunto alla richiesta`); } }, "Aggiungi alla richiesta"))))) : [h("p", { class: "empty-month" }, "In questo mese la fattoria riposa. Scrivimi lo stesso: qualcosa salta sempre fuori.")]));
+    h("div", { class: "card-body" }, h("h4", {}, p.nome), h("p", { class: "fmt" }, p.formato), h("p", { class: "short" }, p.breve), h("p", { class: "quando" }, quando(p.mesi)),
+      h("div", { class: "card-foot" }, req[p.id] ? [stepper(p), h("span", { class: "in-req" }, `${un(p, req[p.id])} nella richiesta`)] : h("button", { type: "button", class: "add", onclick: () => { setQty(p.id, 1); toast(`${p.nome}: aggiunto alla richiesta`); } }, "Aggiungi alla richiesta"))));
+  $("#grid").replaceChildren(...(inSeason.length ? cats.flatMap((c) => [h("h3", { class: "cat-title" }, c), ...inSeason.filter((p) => p.categoria === c).map(card)]) : [h("p", { class: "empty-month" }, "In questo mese la fattoria riposa. Scrivimi lo stesso: qualcosa salta sempre fuori.")]));
   $("#later-title").hidden = !off.length;
   $("#later").replaceChildren(...off.map((p) => h("li", {}, h("span", {}, p.nome), h("em", {}, `torna a ${MESI[nextMonth(p, month) - 1]}`))));
 }
 drawMonths(); drawGrid(); drawCount();
 const idle = window.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 2500 }) : (f) => setTimeout(f, 600);
-idle(async () => { try { await document.fonts.load("40px 'Delius Swash Caps'"); } catch (e) {} Object.assign(thumbs, await renderThumbs(products)); drawGrid(); });
+const conModello = products.filter((p) => !p.foto && p.model);
+if (conModello.length) idle(async () => { try { await document.fonts.load("40px 'Delius Swash Caps'"); } catch (e) {} Object.assign(thumbs, await renderThumbs(conModello)); drawGrid(); });
 
 // ---------- scheda prodotto con il modello che gira ----------
 let stopViewer = null;
@@ -57,14 +60,14 @@ function closeSheet() { $("#sheet").hidden = true; $("#veil").hidden = true; if 
 function openProduct(p) {
   let q = Math.max(1, req[p.id] || 1); const qEl = h("output", {}, q), cv = h("canvas", { class: "view", "aria-label": `Modello 3D di ${p.nome}: trascina per girarlo` });
   const sheet = $("#sheet"); sheet.replaceChildren(h("button", { class: "x", type: "button", "aria-label": "Chiudi", onclick: closeSheet }, "×"),
-    h("div", { class: "sheet-pic" }, cv, h("small", {}, "Trascina per girarlo")),
+    h("div", { class: "sheet-pic" + (p.foto ? " has-foto" : "") }, p.foto ? pic(p) : [cv, h("small", {}, "Trascina per girarlo")]),
     h("div", { class: "sheet-txt" }, h("p", { class: "cat" }, p.categoria), h("h2", {}, p.nome), h("p", { class: "fmt" }, p.formato), h("p", {}, p.storia),
-      h("p", { class: "note" }, `${quando(p.mesi)}. Il prezzo te lo confermo nella risposta, insieme al giorno di consegna.`),
+      h("p", { class: "note" }, `${quando(p.mesi)}. Il prezzo te lo confermo nella risposta, insieme al giorno di consegna.${p.illustrativa ? " La foto è indicativa." : ""}`),
       h("div", { class: "buy" }, h("div", { class: "qty" }, h("button", { type: "button", "aria-label": "Uno in meno", onclick: () => { q = Math.max(1, q - 1); qEl.textContent = q; } }, "−"), qEl, h("button", { type: "button", "aria-label": "Uno in più", onclick: () => { q = Math.min(20, q + 1); qEl.textContent = q; } }, "+")),
         h("span", {}, p.unita),
         h("button", { type: "button", class: "btn btn-ink", onclick: () => { setQty(p.id, q); closeSheet(); toast(`${p.nome}: ${q} ${un(p, q)} nella richiesta`); } }, req[p.id] ? "Aggiorna la richiesta" : "Aggiungi alla richiesta"))));
   sheet.hidden = false; $("#veil").hidden = false; document.body.classList.add("lock"); sheet.setAttribute("aria-label", p.nome);
-  try { stopViewer = viewer(cv, p); } catch (e) { cv.replaceWith(pic(p)); }
+  if (!p.foto) { try { stopViewer = viewer(cv, p); } catch (e) { cv.replaceWith(pic(p)); } }
   $(".x", sheet).focus();
 }
 

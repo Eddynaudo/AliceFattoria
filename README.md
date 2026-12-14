@@ -16,4 +16,4 @@ Build: `node build.mjs` → `dist/`.
 ## Foto e prodotti (dicembre 2026)
 - Elenco prodotti in `site/data/products.json` (campo `foto`; i prodotti sono raggruppati per `categoria`).
 - Foto vere della fattoria in `site/foto/` (ritagliate e alleggerite dagli originali di Alice).
-- Sei prodotti senza foto vera (taleggio, marmellata di cipolle, gusti, peperoncini, meloni, zucche) usano immagini indicative generate, salvate nel bucket Supabase `graziosa-foto` e segnate con `"illustrativa": true`: vanno sostituite appena ci sono le foto vere.
+- Dieci prodotti senza foto vera (taleggio, marmellata di cipolle, gusti, peperoncini, meloni, zucche, robiola liscia piccola, budino alla vaniglia, panna cotta, zafferano da 1 g) usano immagini indicative generate, salvate nel bucket Supabase `graziosa-foto` e segnate con `"illustrativa": true`: vanno sostituite appena ci sono le foto vere.

@@ -254,3 +254,6 @@ fieldset legend, .field > span { font-weight: 700; font-size: 16px; margin-botto
 .album img { display: block; width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 2px; }
 @media (min-width: 900px) { .chi-due { grid-template-columns: 1fr 1.25fr; gap: 60px; } }
 @media (prefers-reduced-motion: reduce) { .card-pic:hover img.foto { transform: none; } }
+
+.foot .ig { display: inline-grid; place-items: center; width: 48px; height: 48px; margin-top: 8px; border: 1.5px solid rgba(124, 207, 203, .5); border-radius: 12px; transition: background .2s, color .2s; }
+.foot .ig:hover, .foot .ig:focus-visible { background: var(--gesso); color: var(--lavagna); }

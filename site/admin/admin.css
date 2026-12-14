@@ -209,3 +209,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .btn.ok { background: var(--verde); color: #fff; border-color: var(--verde); }
 .seg { flex-wrap: wrap; }
 @media (max-width: 899px) { .nav { padding: 6px 4px; font-size: 11px; min-width: 0; flex: 1 1 0; } .nav span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; } .nav b { right: 4px; } }
+
+.nav.torna { display: none; text-decoration: none; }
+@media (min-width: 900px) { .nav.torna { display: grid; margin-top: 10px; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, .1); border-radius: 0 0 12px 12px; } }
+.nav .l-long { display: none; } @media (min-width: 900px) { .nav .l-long { display: inline; } .nav .l-short { display: none; } }

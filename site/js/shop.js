@@ -1,5 +1,4 @@
 // La Graziosa — prodotti di stagione, richiesta e invio via WhatsApp o e-mail (niente pagamenti online)
-import { renderThumbs, viewer } from "./models.js";
 
 const $ = (s, r = document) => r.querySelector(s);
 function h(tag, attrs, ...kids) { const el = document.createElement(tag); for (const [k, v] of Object.entries(attrs || {})) { if (v == null || v === false) continue; if (k === "class") el.className = v; else if (k.startsWith("on")) el.addEventListener(k.slice(2), v); else if (k === "style") Object.assign(el.style, v); else if (k in el && typeof v !== "string") el[k] = v; else el.setAttribute(k, v === true ? "" : v); } kids.flat(Infinity).forEach((c) => { if (c != null && c !== false) el.append(c.nodeType ? c : document.createTextNode(String(c))); }); return el; }
@@ -52,7 +51,7 @@ function drawGrid() {
 drawMonths(); drawGrid(); drawCount();
 const idle = window.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 2500 }) : (f) => setTimeout(f, 600);
 const conModello = products.filter((p) => !p.foto && p.model);
-if (conModello.length) idle(async () => { try { await document.fonts.load("40px 'Delius Swash Caps'"); } catch (e) {} Object.assign(thumbs, await renderThumbs(conModello)); drawGrid(); });
+if (conModello.length) idle(async () => { try { await document.fonts.load("40px 'Delius Swash Caps'"); } catch (e) {} Object.assign(thumbs, await (await import("./models.js")).renderThumbs(conModello)); drawGrid(); });
 
 // ---------- scheda prodotto con il modello che gira ----------
 let stopViewer = null;
@@ -67,7 +66,7 @@ function openProduct(p) {
         h("span", {}, p.unita),
         h("button", { type: "button", class: "btn btn-ink", onclick: () => { setQty(p.id, q); closeSheet(); toast(`${p.nome}: ${q} ${un(p, q)} nella richiesta`); } }, req[p.id] ? "Aggiorna la richiesta" : "Aggiungi alla richiesta"))));
   sheet.hidden = false; $("#veil").hidden = false; document.body.classList.add("lock"); sheet.setAttribute("aria-label", p.nome);
-  if (!p.foto) { try { stopViewer = viewer(cv, p); } catch (e) { cv.replaceWith(pic(p)); } }
+  if (!p.foto) import("./models.js").then((m) => { stopViewer = m.viewer(cv, p); }).catch(() => cv.replaceWith(pic(p)));
   $(".x", sheet).focus();
 }
 
@@ -133,7 +132,7 @@ $("#zone tbody").replaceChildren(...cfg.zone.map((z) => h("tr", {}, h("td", {}, 
 // la macchinina parte quando si vede la mappa
 { const anim = $("#giro-anim"), car = $("#map-car"); if (anim && car) { car.style.opacity = 0; new IntersectionObserver((e, o) => { if (!e[0].isIntersecting) return; o.disconnect(); car.style.opacity = 1; try { if (matchMedia("(prefers-reduced-motion: reduce)").matches) anim.setAttribute("dur", "0.01s"); anim.beginElement(); } catch (x) {} }, { threshold: 0.3 }).observe($(".mappa")); } }
 // intestazione piena quando si esce dal racconto
-const top = $("#top"), story = $(".story"); const onScroll = () => top.classList.toggle("is-solid", scrollY > story.offsetHeight - innerHeight * 0.5); addEventListener("scroll", onScroll, { passive: true }); onScroll();
+const top = $("#top"), story = $(".hero"); const onScroll = () => top.classList.toggle("is-solid", scrollY > story.offsetHeight - 90); addEventListener("scroll", onScroll, { passive: true }); onScroll();
 if (cfg.email || cfg.whatsapp) $("#foot-contacts").textContent = [cfg.whatsapp && "WhatsApp " + cfg.whatsapp, cfg.email].filter(Boolean).join(" · ");
 
 // conteggio visite anonimo per l'andamento del sito (niente cookie, niente dati personali)

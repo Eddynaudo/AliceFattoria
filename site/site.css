@@ -257,3 +257,18 @@ fieldset legend, .field > span { font-weight: 700; font-size: 16px; margin-botto
 
 .foot .ig { display: inline-grid; place-items: center; width: 48px; height: 48px; margin-top: 8px; border: 1.5px solid rgba(124, 207, 203, .5); border-radius: 12px; transition: background .2s, color .2s; }
 .foot .ig:hover, .foot .ig:focus-visible { background: var(--gesso); color: var(--lavagna); }
+
+/* ---------- apertura con la foto della fattoria ---------- */
+.hero { position: relative; min-height: min(100svh, 860px); display: grid; align-items: end; background: var(--lavagna); overflow: hidden; }
+.hero picture, .hero img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.hero img { object-fit: cover; object-position: 50% 40%; }
+.hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(20, 26, 24, .5) 0, rgba(20, 26, 24, .05) 26%, rgba(20, 26, 24, .15) 50%, rgba(20, 26, 24, .82) 100%); }
+.hero-txt { position: relative; z-index: 1; padding: 120px max(5vw, 16px) 64px; max-width: 760px; color: #F6F3EC; }
+.hero-sopra { font: 400 24px/1 var(--mano); color: var(--gesso); margin-bottom: 6px; }
+.hero h1 { font: 600 clamp(52px, 9vw, 104px)/.98 var(--serif); letter-spacing: -.02em; }
+.hero-txt p:not(.hero-sopra) { font-size: clamp(18px, 2.1vw, 22px); line-height: 1.5; max-width: 34ch; margin: 18px 0 26px; }
+.tre { padding: 56px 0 10px; }
+.tre-grid { display: grid; gap: 26px; }
+.tre h2 { font: 400 26px/1.2 var(--mano); color: var(--verderame); margin-bottom: 6px; }
+.tre p { max-width: 40ch; }
+@media (min-width: 860px) { .tre-grid { grid-template-columns: repeat(3, 1fr); gap: 40px; } }

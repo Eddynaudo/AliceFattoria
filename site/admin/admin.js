@@ -1,4 +1,4 @@
-// La Graziosa · Gestione — andamento del sito, richieste con popup, agenda con 5 promemoria, notifiche push
+// La Graziosa · Gestione — andamento del sito, richieste con popup, ordini con distanza, clienti, agenda con 5 promemoria, notifiche push
 const { url: SB_URL, key: SB_KEY } = window.GZ_CONFIG;
 const sb = window.supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, storageKey: "gz-admin", autoRefreshToken: true } });
 const DOMAIN = "lagraziosa.app";
@@ -6,7 +6,7 @@ const $ = (s, r = document) => r.querySelector(s);
 function h(tag, attrs, ...kids) { const el = document.createElement(tag); for (const [k, v] of Object.entries(attrs || {})) { if (v == null || v === false) continue; if (k === "class") el.className = v; else if (k === "style" && typeof v === "object") Object.entries(v).forEach(([sk, sv]) => sk.startsWith("--") ? el.style.setProperty(sk, sv) : (el.style[sk] = sv)); else if (k.startsWith("on")) el.addEventListener(k.slice(2), v); else if (k in el && typeof v !== "string") el[k] = v; else el.setAttribute(k, v === true ? "" : v); } kids.flat(Infinity).forEach((c) => { if (c != null && c !== false) el.append(c.nodeType ? c : document.createTextNode(String(c))); }); return el; }
 const svgUse = (id, cls) => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); if (cls) s.setAttribute("class", cls); s.setAttribute("aria-hidden", "true"); const u = document.createElementNS("http://www.w3.org/2000/svg", "use"); u.setAttribute("href", "#" + id); s.append(u); return s; };
 const icon = (d) => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); s.innerHTML = d; return s; };
-const IC = { chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', box: '<path d="M4 9h16l-1.4 9.2a2 2 0 0 1-2 1.8H7.4a2 2 0 0 1-2-1.8zM8 9c0-3 1.6-5 4-5s4 2 4 5"/>', cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>', gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.8 1.2V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3.2 14H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 9 4.6V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.8 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9c.3.6 1 1 1.6 1H21a2 2 0 1 1 0 4h-.1c-.7 0-1.3.4-1.5 1z"/>' };
+const IC = { chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', truck: '<path d="M2 6h11v10H2zM13 9h4l4 4v3h-8z"/><circle cx="6.5" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>', people: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5M16 5.2a3 3 0 0 1 0 5.6M18 14.8c2 .7 3.2 2.4 3.2 5.2"/>', box: '<path d="M4 9h16l-1.4 9.2a2 2 0 0 1-2 1.8H7.4a2 2 0 0 1-2-1.8zM8 9c0-3 1.6-5 4-5s4 2 4 5"/>', cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>', gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.8 1.2V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3.2 14H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 9 4.6V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.8 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9c.3.6 1 1 1.6 1H21a2 2 0 1 1 0 4h-.1c-.7 0-1.3.4-1.5 1z"/>' };
 let toastT; const toast = (m) => { const t = $("#toast"); t.textContent = m; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => (t.hidden = true), 2800); };
 const api = async (action, extra = {}) => { const { data, error } = await sb.functions.invoke("gz-api", { body: { action, ...extra } }); if (error) { let d = {}; try { d = await error.context.json(); } catch (e) {} throw Object.assign(new Error(d.error || error.message), { code: d.error }); } return data; };
 const MESI = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
@@ -16,7 +16,8 @@ const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate(
 const hm = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 const ago = (iso) => { const s = (Date.now() - new Date(iso)) / 1000; if (s < 60) return "adesso"; if (s < 3600) return `${Math.floor(s / 60)} min fa`; if (s < 86400) return `${Math.floor(s / 3600)} h fa`; const d = new Date(iso); return `${d.getDate()} ${MESI[d.getMonth()].slice(0, 3)}`; };
 const dataLunga = (d) => d.toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" });
-const STATI = { nuova: "Nuova", vista: "Vista", confermata: "Confermata", consegnata: "Consegnata", annullata: "Annullata" };
+const STATI = { nuova: "Ricevuta", vista: "Ricevuta", risposta: "Risposto", richiamare: "Da richiamare", completata: "Completata", annullata: "Annullata" };
+const OSTATI = { da_preparare: "Da preparare", pronto: "Pronto", in_consegna: "In consegna", consegnato: "Consegnato", annullato: "Annullato" };
 const REM_OPTS = [[null, "Nessuno"], [0, "All'ora dell'attività"], [5, "5 minuti prima"], [15, "15 minuti prima"], [30, "30 minuti prima"], [60, "1 ora prima"], [120, "2 ore prima"], [180, "3 ore prima"], [1440, "1 giorno prima"], [2880, "2 giorni prima"], [10080, "1 settimana prima"]];
 
 let me = null, view = "andamento", newCount = 0, chan = null;
@@ -52,7 +53,7 @@ function renderLogin(mode = "login", msg = "") {
 }
 
 // ---------------- struttura ----------------
-const TABS = () => [["andamento", "Andamento", IC.chart], ["richieste", "Richieste", IC.box], ["agenda", "Agenda", IC.cal], ["impostazioni", me.role === "tecnico" ? "Sistema" : "Impostazioni", IC.gear]];
+const TABS = () => [["andamento", "Andamento", IC.chart], ["richieste", "Richieste", IC.box], ["ordini", "Ordini", IC.truck], ["clienti", "Clienti", IC.people], ["agenda", "Agenda", IC.cal], ["impostazioni", me.role === "tecnico" ? "Sistema" : "Opzioni", IC.gear]];
 function shell() {
   const side = h("nav", { class: "side", "aria-label": "Sezioni" }, h("div", { class: "brand" }, svgUse("logo"), "La Graziosa"),
     TABS().map(([id, label, ic]) => h("a", { class: "nav" + (view === id ? " on" : ""), href: "#" + id, "aria-current": view === id ? "page" : null }, icon(ic), h("span", {}, label), id === "richieste" && newCount ? h("b", {}, newCount) : null)));
@@ -68,6 +69,8 @@ async function route() {
   try {
     if (view === "andamento") await viewStats(box);
     if (view === "richieste") await viewRequests(box, id);
+    if (view === "ordini") await viewOrders(box, id);
+    if (view === "clienti") await viewCustomers(box, id);
     if (view === "agenda") await viewAgenda(box, id);
     if (view === "impostazioni") await viewSettings(box);
   } catch (e) { console.error(e); box.replaceChildren(h("div", { class: "card" }, h("p", { class: "err" }, "Non riesco a caricare i dati. Controlla la connessione e riprova."), h("button", { class: "btn", onclick: route }, "Riprova"))); }
@@ -90,7 +93,7 @@ async function viewStats(box) {
   const dev = d.dispositivi || {}, devArr = Object.entries(dev).map(([k2, n]) => ({ k: ({ telefono: "Telefono", computer: "Computer", tablet: "Tablet" })[k2] || "Altro", n }));
   const st = d.stati || {};
   box.replaceChildren(
-    h("div", { class: "kpis" }, k("Visite oggi", oggi.visite, `${oggi.persone} persone`), k("Persone in 7 giorni", sum(last7, "persone"), `${sum(last7, "visite")} visite`), k("Richieste in 30 giorni", rich30, `${conv}% di chi visita il sito`), k("Da gestire", (st.nuova || 0) + (st.vista || 0), `${st.nuova || 0} mai aperte`, true)),
+    h("div", { class: "kpis" }, k("Visite oggi", oggi.visite, `${oggi.persone} persone`), k("Persone in 7 giorni", sum(last7, "persone"), `${sum(last7, "visite")} visite`), k("Richieste in 30 giorni", rich30, `${conv}% di chi visita il sito`), k("Da gestire", (st.nuova || 0) + (st.vista || 0) + (st.richiamare || 0), `${st.nuova || 0} mai aperte · ${st.richiamare || 0} da richiamare`, true)),
     h("div", { class: "grid2" },
       h("section", { class: "card" }, h("h2", {}, "Visite e richieste, ultimi 30 giorni"), chart, h("div", { class: "axis" }, h("span", {}, `${first.getDate()} ${MESI[first.getMonth()].slice(0, 3)}`), h("span", {}, "oggi")), h("div", { class: "legend" }, h("span", {}, h("i"), "visite al giorno"), h("span", {}, h("i", { class: "r" }), "giorni con richieste"))),
       h("section", { class: "card" }, h("h2", {}, "Prodotti più richiesti"), list(d.prodotti || [], "nome", "qty", "Ancora nessuna richiesta in questo periodo."))),
@@ -101,7 +104,7 @@ async function viewStats(box) {
 
 // ---------------- richieste ----------------
 let filtro = "aperte";
-const FILTRI = [["aperte", "Da gestire"], ["confermata", "Confermate"], ["consegnata", "Consegnate"], ["tutte", "Tutte"]];
+const FILTRI = [["aperte", "Da gestire"], ["risposta", "Risposto"], ["richiamare", "Da richiamare"], ["completata", "Completate"], ["tutte", "Tutte"]];
 const totPezzi = (q) => (q.items || []).reduce((a, i) => a + (i.qty || 0), 0);
 async function viewRequests(box, openId) {
   setTitle("Richieste");
@@ -119,7 +122,7 @@ function closeLayer() { $("#layer").replaceChildren(); document.body.style.overf
 function layer(panel) { $("#layer").replaceChildren(h("div", { class: "veil", onclick: () => { closeLayer(); if (location.hash.split("/")[1]) history.replaceState(null, "", "#" + view); } }), panel); document.body.style.overflow = "hidden"; }
 const intlPhone = (t) => { let d = String(t || "").replace(/[^\d+]/g, ""); if (d.startsWith("+")) return d.slice(1); if (d.startsWith("00")) return d.slice(2); return d.length >= 9 ? "39" + d : d; };
 async function openRequest(id) {
-  const [{ data: r }, { data: reps }] = await Promise.all([sb.from("gz_requests").select("*").eq("id", id).maybeSingle(), sb.from("gz_replies").select("*").eq("request_id", id).order("created_at")]);
+  const [{ data: r }, { data: reps }, { data: ords }] = await Promise.all([sb.from("gz_requests").select("*").eq("id", id).maybeSingle(), sb.from("gz_replies").select("*").eq("request_id", id).order("created_at"), sb.from("gz_orders").select("id, numero, stato, consegna_il").eq("request_id", id).order("created_at")]);
   if (!r) return toast("Richiesta non trovata");
   if (r.stato === "nuova") { await sb.from("gz_requests").update({ stato: "vista" }).eq("id", id); r.stato = "vista"; refreshBadge(); }
   let mailOn = false; try { mailOn = (await api("status")).mail; } catch (e) {}
@@ -131,20 +134,24 @@ async function openRequest(id) {
     ["Giorno di consegna", `Ciao ${first}, passo a consegnarti ${prodotti} ${r.zona_nome ? "nel giro di " + r.zona_nome.toLowerCase() : ""} il giorno ___ verso le ___. Il totale è ___ €. Va bene per te?`],
     ["Manca qualcosa", `Ciao ${first}, grazie per la richiesta! In questo momento ___ non è disponibile. Posso portarti il resto e tenere da parte ___ appena c'è?`]];
   const txt = h("textarea", { rows: 5, placeholder: "Scrivi la risposta al cliente…" });
-  const log = async (canale) => { if (!txt.value.trim()) return; await sb.from("gz_replies").insert({ request_id: id, author: me.user_id, author_name: me.display_name, canale, body: txt.value.trim() }); };
+  const risposto = async () => { if (["nuova", "vista", "richiamare"].includes(r.stato)) await sb.from("gz_requests").update({ stato: "risposta" }).eq("id", id); };
+  const log = async (canale) => { if (!txt.value.trim()) return; await sb.from("gz_replies").insert({ request_id: id, author: me.user_id, author_name: me.display_name, canale, body: txt.value.trim() }); if (canale === "whatsapp" || canale === "email") await risposto(); };
   const consegna = h("input", { type: "date", value: r.consegna_il || "" });
   const panel = h("aside", { class: "panel", role: "dialog", "aria-modal": "true", "aria-label": "Richiesta di " + r.nome },
     h("div", { class: "panel-head" }, h("div", { style: { flex: 1 } }, h("h2", {}, r.nome), h("p", { class: "hint" }, new Date(r.created_at).toLocaleString("it-IT", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }))), h("span", { class: "st " + r.stato }, STATI[r.stato]), h("button", { class: "x", "aria-label": "Chiudi", onclick: close }, "×")),
     h("section", {}, h("h3", { class: "sec-t" }, "Prodotti richiesti"), h("ul", { class: "items" }, (r.items || []).map((x) => h("li", {}, h("span", {}, x.nome, x.formato ? h("small", { class: "hint" }, " · " + x.formato) : null), h("b", {}, `${x.qty} ${x.unita || ""}`))))),
     h("dl", { class: "facts" }, h("dt", {}, "Zona"), h("dd", {}, r.zona_nome || "—"), h("dt", {}, "Indirizzo"), h("dd", {}, h("a", { href: "https://maps.google.com/?q=" + encodeURIComponent(r.indirizzo), target: "_blank", rel: "noopener" }, r.indirizzo)),
       r.quando ? [h("dt", {}, "Quando"), h("dd", {}, r.quando)] : null, h("dt", {}, "Telefono"), h("dd", {}, r.telefono ? h("a", { href: "tel:" + r.telefono }, r.telefono) : "—"), h("dt", {}, "E-mail"), h("dd", {}, r.email ? h("a", { href: "mailto:" + r.email }, r.email) : "—"), r.note ? [h("dt", {}, "Note"), h("dd", {}, r.note)] : null),
-    h("section", {}, h("h3", { class: "sec-t" }, "Stato"), h("div", { class: "seg" }, ["vista", "confermata", "consegnata", "annullata"].map((s) => h("button", { class: r.stato === s ? "on" : "", onclick: () => setStato(s) }, STATI[s])))),
+    h("section", {}, h("h3", { class: "sec-t" }, "Stato"), h("div", { class: "seg" }, ["vista", "risposta", "richiamare", "completata", "annullata"].map((s) => h("button", { class: r.stato === s || (s === "vista" && r.stato === "nuova") ? "on" : "", onclick: () => setStato(s) }, STATI[s])))),
+    h("section", {}, h("h3", { class: "sec-t" }, "Ordine"),
+      (ords || []).length ? h("div", { class: "btns" }, ords.map((o) => h("a", { class: "btn", href: "#ordini/" + o.id }, `Ordine n. ${o.numero} · ${OSTATI[o.stato]}`))) : h("p", { class: "hint" }, "Quando il cliente conferma, crea l’ordine: da lì segui la consegna fino a «consegnato»."),
+      h("div", { class: "btns", style: { marginTop: "8px" } }, h("button", { class: "btn pri", onclick: async (e) => { e.target.disabled = true; try { const oid = await orderFromRequest(r, consegna.value); closeLayer(); location.hash = "#ordini/" + oid; } catch (x) { console.error(x); toast("Ordine non creato: riprova"); e.target.disabled = false; } } }, (ords || []).length ? "Crea un altro ordine" : "Crea ordine da questa richiesta"))),
     h("section", {}, h("h3", { class: "sec-t" }, "Consegna"), h("div", { class: "btns" }, h("label", { class: "field", style: { flex: "1 1 160px" } }, h("span", {}, "Giorno della consegna"), consegna),
       h("button", { class: "btn", style: { alignSelf: "end" }, onclick: async () => { if (!consegna.value) return toast("Scegli il giorno"); await sb.from("gz_requests").update({ consegna_il: consegna.value }).eq("id", id); editEvent(null, { title: `Consegna a ${r.nome}`, date: consegna.value, time: "09:00", place: r.indirizzo, notes: (r.items || []).map((x) => `${x.qty} × ${x.nome}`).join("\n"), request_id: id }); } }, "Metti in agenda"))),
     h("section", {}, h("h3", { class: "sec-t" }, "Rispondi"), h("div", { class: "tpl" }, TPL.map(([l, t]) => h("button", { onclick: () => { txt.value = t; txt.focus(); } }, l))), h("div", { class: "field", style: { marginTop: "8px" } }, txt),
       h("div", { class: "btns", style: { marginTop: "10px" } },
         r.telefono ? h("button", { class: "btn wa", onclick: async () => { await log("whatsapp"); window.open(`https://wa.me/${intlPhone(r.telefono)}?text=${encodeURIComponent(txt.value)}`, "_blank"); setTimeout(() => openRequest(id), 600); } }, "Invia su WhatsApp") : null,
-        r.email ? h("button", { class: "btn pri", onclick: async (e) => { if (!txt.value.trim()) return toast("Scrivi prima la risposta"); if (mailOn) { e.target.disabled = true; try { await api("reply", { id, text: txt.value }); toast("E-mail inviata"); openRequest(id); } catch (x) { toast("E-mail non inviata"); e.target.disabled = false; } } else { await log("email"); location.href = `mailto:${r.email}?subject=${encodeURIComponent("La Graziosa: la tua richiesta")}&body=${encodeURIComponent(txt.value)}`; } } }, "Invia per e-mail") : null,
+        r.email ? h("button", { class: "btn pri", onclick: async (e) => { if (!txt.value.trim()) return toast("Scrivi prima la risposta"); if (mailOn) { e.target.disabled = true; try { await api("reply", { id, text: txt.value }); await risposto(); toast("E-mail inviata"); openRequest(id); } catch (x) { toast("E-mail non inviata"); e.target.disabled = false; } } else { await log("email"); location.href = `mailto:${r.email}?subject=${encodeURIComponent("La Graziosa: la tua richiesta")}&body=${encodeURIComponent(txt.value)}`; } } }, "Invia per e-mail") : null,
         r.telefono ? h("a", { class: "btn", href: "tel:" + r.telefono, onclick: () => sb.from("gz_replies").insert({ request_id: id, author: me.user_id, author_name: me.display_name, canale: "telefono", body: "Chiamata al cliente" }) }, "Chiama") : null,
         h("button", { class: "btn ghost", onclick: async () => { if (!txt.value.trim()) return toast("Scrivi la nota"); await log("nota"); toast("Nota salvata"); openRequest(id); } }, "Salva come nota"))),
     (reps || []).length ? h("section", {}, h("h3", { class: "sec-t" }, "Storico"), h("ul", { class: "log" }, reps.map((x) => h("li", {}, h("small", {}, `${({ whatsapp: "WhatsApp", email: "E-mail", telefono: "Telefono", nota: "Nota" })[x.canale]} · ${x.author_name || ""} · ${ago(x.created_at)}`), x.body)))) : null);
@@ -230,6 +237,127 @@ async function editEvent(e, pre = {}) {
   layer(form); if (!e) f.title.focus();
 }
 
+// ---------------- distanza: indirizzo → coordinate (OpenStreetMap) → chilometri su strada ----------------
+let farmCache;
+async function farm() { if (farmCache !== undefined) return farmCache; const { data } = await sb.from("gz_settings").select("value").eq("name", "fattoria").maybeSingle(); return (farmCache = data?.value || null); }
+async function geocode(addr) { try { const r = await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=it&q=" + encodeURIComponent(addr), { headers: { "Accept-Language": "it" } }); const j = await r.json(); return j[0] ? { lat: +j[0].lat, lon: +j[0].lon } : null; } catch (e) { return null; } }
+const linea = (a, b) => { const R = 6371, t = (x) => (x * Math.PI) / 180, dLa = t(b.lat - a.lat), dLo = t(b.lon - a.lon), q = Math.sin(dLa / 2) ** 2 + Math.cos(t(a.lat)) * Math.cos(t(b.lat)) * Math.sin(dLo / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(q)); };
+// restituisce { km, stima, lat, lon } oppure { errore }
+async function distanza(addr) {
+  const f = await farm(); if (!f?.lat) return { errore: "Imposta prima l’indirizzo della fattoria in Impostazioni." };
+  const g = await geocode(addr); if (!g) return { errore: "Indirizzo non trovato: controlla via, numero e paese." };
+  try { const r = await fetch(`https://router.project-osrm.org/route/v1/driving/${f.lon},${f.lat};${g.lon},${g.lat}?overview=false`); const j = await r.json(); if (j.routes?.[0]) return { km: Math.round(j.routes[0].distance / 100) / 10, stima: false, ...g }; } catch (e) {}
+  return { km: Math.round(linea(f, g) * 13) / 10, stima: true, ...g };
+}
+
+// ---------------- clienti ----------------
+const soloCifre = (t) => String(t || "").replace(/\D/g, "").replace(/^(0039|39)(?=\d{9,})/, "");
+async function findOrCreateCustomer(d) {
+  const tel = soloCifre(d.telefono);
+  if (tel) { const { data } = await sb.from("gz_customers").select("*").not("telefono", "is", null).limit(500); const hit = (data || []).find((c) => soloCifre(c.telefono) === tel); if (hit) return hit; }
+  const { data, error } = await sb.from("gz_customers").insert({ nome: d.nome, telefono: d.telefono || null, email: d.email || null, indirizzo: d.indirizzo || null, zona_nome: d.zona_nome || null }).select("*").single(); if (error) throw error; return data;
+}
+let cercaCli = "";
+async function viewCustomers(box, openId) {
+  setTitle("Clienti");
+  const [{ data, error }, { data: ords }] = await Promise.all([sb.from("gz_customers").select("*").order("nome").limit(1000), sb.from("gz_orders").select("customer_id, stato").limit(2000)]); if (error) throw error;
+  const n = {}; (ords || []).forEach((o) => { if (o.customer_id) n[o.customer_id] = (n[o.customer_id] || 0) + 1; });
+  const list = h("div", { class: "reqs" });
+  const draw = () => { const q = cercaCli.trim().toLowerCase(), rows = data.filter((c) => !q || [c.nome, c.telefono, c.email, c.indirizzo, c.zona_nome].some((x) => (x || "").toLowerCase().includes(q)));
+    list.replaceChildren(...(rows.length ? rows.map((c) => h("button", { class: "req", onclick: () => (location.hash = "#clienti/" + c.id) }, h("span", { class: "dot" }), h("div", {}, h("h3", {}, c.nome), h("p", {}, [c.telefono, c.zona_nome].filter(Boolean).join(" · ") || "Nessun recapito"), h("p", {}, c.indirizzo || "")), h("div", { style: { display: "grid", justifyItems: "end" } }, h("span", { class: "st" }, `${n[c.id] || 0} ordini`)))) : [h("div", { class: "card" }, h("p", { class: "empty" }, data.length ? "Nessun cliente con questo nome." : "Ancora nessun cliente. Si aggiungono da soli quando crei un ordine da una richiesta, oppure con «Nuovo cliente»."))])); };
+  const cerca = h("input", { type: "search", placeholder: "Cerca per nome, telefono, paese…", value: cercaCli, "aria-label": "Cerca cliente", oninput: (e) => { cercaCli = e.target.value; draw(); } });
+  box.replaceChildren(h("div", { class: "bar-top" }, h("div", { class: "field", style: { flex: "1 1 220px" } }, cerca), h("button", { class: "btn pri", onclick: () => editCustomer(null) }, "+ Nuovo cliente")), list); draw();
+  if (openId) { const c = data.find((x) => x.id === openId); if (c) editCustomer(c); }
+}
+async function editCustomer(c) {
+  const f = { nome: h("input", { value: c?.nome || "", required: true, maxLength: 120 }), telefono: h("input", { type: "tel", value: c?.telefono || "", maxLength: 40 }), email: h("input", { type: "email", value: c?.email || "", maxLength: 160 }),
+    indirizzo: h("input", { value: c?.indirizzo || "", maxLength: 200, placeholder: "Via, numero, paese" }), zona: h("input", { value: c?.zona_nome || "", maxLength: 80, placeholder: "Facoltativo" }), note: h("textarea", { rows: 3, maxLength: 2000 }, c?.note || "") };
+  const err = h("p", { class: "err", role: "alert" }), save = h("button", { class: "btn pri", type: "submit" }, c ? "Salva" : "Crea cliente");
+  const { data: ords } = c ? await sb.from("gz_orders").select("id, numero, stato, consegna_il, created_at").eq("customer_id", c.id).order("created_at", { ascending: false }).limit(30) : { data: [] };
+  const chiudi = () => { closeLayer(); history.replaceState(null, "", "#clienti"); route(); };
+  const form = h("form", { class: "panel", role: "dialog", "aria-modal": "true", "aria-label": c ? "Cliente " + c.nome : "Nuovo cliente", onsubmit: async (ev) => {
+    ev.preventDefault(); err.textContent = ""; save.disabled = true;
+    const row = { nome: f.nome.value.trim(), telefono: f.telefono.value.trim() || null, email: f.email.value.trim() || null, indirizzo: f.indirizzo.value.trim() || null, zona_nome: f.zona.value.trim() || null, note: f.note.value.trim() || null };
+    if (c && row.indirizzo !== c.indirizzo) { row.lat = null; row.lon = null; }
+    const { error } = c ? await sb.from("gz_customers").update(row).eq("id", c.id) : await sb.from("gz_customers").insert(row);
+    if (error) { err.textContent = "Non salvato, riprova."; save.disabled = false; return; } toast(c ? "Cliente salvato" : "Cliente creato"); chiudi(); } },
+    h("div", { class: "panel-head" }, h("h2", {}, c ? c.nome : "Nuovo cliente"), h("button", { class: "x", type: "button", "aria-label": "Chiudi", onclick: chiudi }, "×")),
+    h("label", { class: "field" }, h("span", {}, "Nome e cognome"), f.nome),
+    h("div", { class: "two" }, h("label", { class: "field" }, h("span", {}, "Telefono"), f.telefono), h("label", { class: "field" }, h("span", {}, "E-mail"), f.email)),
+    h("label", { class: "field" }, h("span", {}, "Indirizzo di consegna"), f.indirizzo), h("label", { class: "field" }, h("span", {}, "Zona"), f.zona), h("label", { class: "field" }, h("span", {}, "Note"), f.note),
+    c ? h("section", {}, h("h3", { class: "sec-t" }, "Contatta"), h("div", { class: "btns" }, c.telefono ? h("a", { class: "btn wa", href: `https://wa.me/${intlPhone(c.telefono)}`, target: "_blank", rel: "noopener" }, "WhatsApp") : null, c.telefono ? h("a", { class: "btn", href: "tel:" + c.telefono }, "Chiama") : null, c.email ? h("a", { class: "btn", href: "mailto:" + c.email }, "E-mail") : null)) : null,
+    c ? h("section", {}, h("h3", { class: "sec-t" }, "Ordini di questo cliente"), (ords || []).length ? h("ul", { class: "items" }, ords.map((o) => h("li", {}, h("a", { href: "#ordini/" + o.id }, `Ordine n. ${o.numero}${o.consegna_il ? " · " + new Date(o.consegna_il + "T12:00:00").toLocaleDateString("it-IT") : ""}`), h("b", {}, OSTATI[o.stato])))) : h("p", { class: "hint" }, "Ancora nessun ordine."),
+      h("div", { class: "btns", style: { marginTop: "8px" } }, h("button", { class: "btn", type: "button", onclick: () => { closeLayer(); editOrder(null, { customer: c }); } }, "+ Nuovo ordine per questo cliente"))) : null,
+    err, h("div", { class: "btns" }, save, c ? h("button", { class: "btn danger ghost", type: "button", onclick: async (x) => { if (x.target.dataset.ok !== "1") { x.target.dataset.ok = "1"; x.target.textContent = "Tocca di nuovo per eliminare"; return; } const { error } = await sb.from("gz_customers").delete().eq("id", c.id); if (error) return toast("Non eliminato"); toast("Cliente eliminato"); chiudi(); } }, "Elimina cliente") : null));
+  layer(form); if (!c) f.nome.focus();
+}
+
+// ---------------- ordini ----------------
+let filtroOrd = "aperti";
+const FILTRI_ORD = [["aperti", "Da consegnare"], ["consegnato", "Consegnati"], ["tutti", "Tutti"]];
+const righe = (items) => (items || []).map((x) => `${x.qty} ${x.nome}`).join("\n");
+const daRighe = (t) => t.split("\n").map((l) => l.trim()).filter(Boolean).map((l) => { const m = l.match(/^(\d+)\s*[x×]?\s+(.+)$/i); return m ? { qty: +m[1], nome: m[2].trim() } : { qty: 1, nome: l }; });
+async function orderFromRequest(r, giorno) {
+  const c = await findOrCreateCustomer({ nome: r.nome, telefono: r.telefono, email: r.email, indirizzo: r.indirizzo, zona_nome: r.zona_nome });
+  const { data, error } = await sb.from("gz_orders").insert({ request_id: r.id, customer_id: c.id, cliente_nome: r.nome, telefono: r.telefono || null, items: (r.items || []).map((x) => ({ qty: x.qty, nome: x.nome, formato: x.formato || null, unita: x.unita || null })), indirizzo: r.indirizzo || null, zona_nome: r.zona_nome || null, consegna_il: giorno || r.consegna_il || null, note: r.note || null, created_by: me.user_id }).select("id").single();
+  if (error) throw error; return data.id;
+}
+async function viewOrders(box, openId) {
+  setTitle("Ordini");
+  let q = sb.from("gz_orders").select("*").limit(300);
+  if (filtroOrd === "aperti") q = q.in("stato", ["da_preparare", "pronto", "in_consegna"]).order("consegna_il", { ascending: true, nullsFirst: false }); else if (filtroOrd === "consegnato") q = q.eq("stato", "consegnato").order("delivered_at", { ascending: false }); else q = q.order("created_at", { ascending: false });
+  const { data, error } = await q; if (error) throw error;
+  const quando = (o) => o.consegna_il ? new Date(o.consegna_il + "T12:00:00").toLocaleDateString("it-IT", { weekday: "short", day: "numeric", month: "short" }) + (o.ora ? " · " + o.ora : "") : "giorno da decidere";
+  const km = data.filter((o) => o.distanza_km != null && o.stato !== "annullato").reduce((a, o) => a + Number(o.distanza_km), 0);
+  box.replaceChildren(
+    h("div", { class: "bar-top" }, h("div", { class: "chips", role: "group", "aria-label": "Filtra gli ordini" }, FILTRI_ORD.map(([id, l]) => h("button", { class: "chip" + (filtroOrd === id ? " on" : ""), "aria-pressed": filtroOrd === id ? "true" : "false", onclick: () => { filtroOrd = id; route(); } }, l))), h("button", { class: "btn pri", onclick: () => editOrder(null) }, "+ Nuovo ordine")),
+    data.length && filtroOrd === "aperti" ? h("p", { class: "hint", style: { margin: "0 0 10px" } }, `${data.length} da consegnare${km ? ` · ${km.toLocaleString("it-IT", { maximumFractionDigits: 1 })} km di sola andata in tutto` : ""}`) : null,
+    data.length ? h("div", { class: "reqs" }, data.map((o, i) => h("button", { class: "req o-" + o.stato, style: { animationDelay: `${Math.min(i, 10) * 35}ms` }, onclick: () => (location.hash = "#ordini/" + o.id) },
+      h("span", { class: "dot" }), h("div", {}, h("h3", {}, `${o.cliente_nome}`), h("p", {}, `n. ${o.numero} · ${quando(o)}${o.distanza_km != null ? ` · ${String(o.distanza_km).replace(".", ",")} km` : ""}`), h("p", {}, [o.indirizzo, (o.items || []).map((x) => `${x.qty} ${x.nome}`).join(", ")].filter(Boolean).join(" — "))),
+      h("div", { style: { display: "grid", justifyItems: "end" } }, h("span", { class: "st o-" + o.stato }, OSTATI[o.stato]))))) : h("div", { class: "card" }, h("p", { class: "empty" }, filtroOrd === "aperti" ? "Nessun ordine da consegnare. Si creano da una richiesta («Crea ordine») o da qui con «Nuovo ordine»." : "Nessun ordine in questo elenco.")));
+  if (openId) { const { data: o } = await sb.from("gz_orders").select("*").eq("id", openId).maybeSingle(); if (o) editOrder(o); }
+}
+async function editOrder(o, pre = {}) {
+  const { data: clienti } = await sb.from("gz_customers").select("id, nome, telefono, indirizzo, zona_nome").order("nome").limit(1000);
+  const c0 = pre.customer || null; let stato = o?.stato || "da_preparare", geo = o ? { lat: o.lat, lon: o.lon } : {};
+  const f = { cliente: h("select", { required: true }, h("option", { value: "" }, "Scegli il cliente…"), (clienti || []).map((c) => h("option", { value: c.id, selected: (o?.customer_id || c0?.id) === c.id }, c.nome))),
+    items: h("textarea", { rows: 4, required: true, placeholder: "Un prodotto per riga, es.\n2 Primosale\n1 Ricotta di capra" }, righe(o?.items)), indirizzo: h("input", { value: o?.indirizzo || c0?.indirizzo || "", maxLength: 200, placeholder: "Via, numero, paese" }),
+    giorno: h("input", { type: "date", value: o?.consegna_il || "" }), ora: h("input", { type: "time", value: o?.ora || "" }), km: h("input", { type: "number", step: "0.1", min: "0", max: "999", inputMode: "decimal", value: o?.distanza_km ?? "" }),
+    totale: h("input", { type: "number", step: "0.01", min: "0", inputMode: "decimal", value: o?.totale ?? "", placeholder: "Facoltativo" }), note: h("textarea", { rows: 2, maxLength: 2000 }, o?.note || "") };
+  f.cliente.addEventListener("change", () => { const c = (clienti || []).find((x) => x.id === f.cliente.value); if (c && !f.indirizzo.value) f.indirizzo.value = c.indirizzo || ""; });
+  const kmNote = h("p", { class: "hint", "aria-live": "polite" }, o?.distanza_km != null ? "Chilometri di sola andata dalla fattoria." : "");
+  const calc = h("button", { class: "btn", type: "button", onclick: async () => { if (!f.indirizzo.value.trim()) return toast("Scrivi prima l’indirizzo"); calc.disabled = true; kmNote.textContent = "Calcolo…"; const d = await distanza(f.indirizzo.value.trim()); calc.disabled = false; if (d.errore) { kmNote.textContent = d.errore; return; } f.km.value = d.km; geo = { lat: d.lat, lon: d.lon }; kmNote.textContent = d.stima ? `Circa ${String(d.km).replace(".", ",")} km (stima in linea d’aria, la strada non era disponibile).` : `${String(d.km).replace(".", ",")} km su strada dalla fattoria, sola andata.`; } }, "Calcola distanza");
+  const seg = h("div", { class: "seg" }); const drawSeg = () => seg.replaceChildren(...Object.keys(OSTATI).map((s) => h("button", { type: "button", class: stato === s ? "on" : "", onclick: () => { stato = s; drawSeg(); } }, OSTATI[s]))); drawSeg();
+  const err = h("p", { class: "err", role: "alert" }), save = h("button", { class: "btn pri", type: "submit" }, o ? "Salva" : "Crea ordine");
+  const chiudi = () => { closeLayer(); history.replaceState(null, "", "#ordini"); if (view === "ordini") route(); else location.hash = "#ordini"; };
+  const salva = async (nuovoStato) => {
+    err.textContent = ""; const cli = (clienti || []).find((x) => x.id === f.cliente.value); if (!cli) { err.textContent = "Scegli il cliente (o crealo prima in Clienti)."; return false; }
+    const items = daRighe(f.items.value); if (!items.length) { err.textContent = "Scrivi almeno un prodotto."; return false; }
+    const st = nuovoStato || stato, addr = f.indirizzo.value.trim() || null;
+    const row = { customer_id: cli.id, cliente_nome: cli.nome, telefono: cli.telefono || o?.telefono || null, items, indirizzo: addr, zona_nome: o?.zona_nome || cli.zona_nome || null, consegna_il: f.giorno.value || null, ora: f.ora.value || null, distanza_km: f.km.value === "" ? null : Number(f.km.value), lat: geo.lat ?? null, lon: geo.lon ?? null, stato: st, totale: f.totale.value === "" ? null : Number(f.totale.value), note: f.note.value.trim() || null, delivered_at: st === "consegnato" ? (o?.delivered_at || new Date().toISOString()) : null };
+    const { error } = o ? await sb.from("gz_orders").update(row).eq("id", o.id) : await sb.from("gz_orders").insert({ ...row, created_by: me.user_id });
+    if (error) { console.error(error); err.textContent = "Non salvato, riprova."; return false; }
+    if (st === "consegnato" && o?.request_id) await sb.from("gz_requests").update({ stato: "completata" }).eq("id", o.request_id);
+    return true;
+  };
+  const form = h("form", { class: "panel", role: "dialog", "aria-modal": "true", "aria-label": o ? "Ordine n. " + o.numero : "Nuovo ordine", onsubmit: async (ev) => { ev.preventDefault(); save.disabled = true; if (await salva()) { toast("Ordine salvato"); chiudi(); } else save.disabled = false; } },
+    h("div", { class: "panel-head" }, h("div", { style: { flex: 1 } }, h("h2", {}, o ? `Ordine n. ${o.numero}` : "Nuovo ordine"), o ? h("p", { class: "hint" }, `Creato ${ago(o.created_at)}${o.delivered_at ? " · consegnato " + new Date(o.delivered_at).toLocaleString("it-IT", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) : ""}`) : null), o ? h("span", { class: "st o-" + o.stato }, OSTATI[o.stato]) : null, h("button", { class: "x", type: "button", "aria-label": "Chiudi", onclick: chiudi }, "×")),
+    o?.request_id ? h("p", { class: "hint" }, h("a", { href: "#richieste/" + o.request_id }, "Apri la richiesta da cui nasce questo ordine")) : null,
+    h("label", { class: "field" }, h("span", {}, "Cliente"), f.cliente),
+    h("label", { class: "field" }, h("span", {}, "Prodotti (uno per riga)"), f.items),
+    h("section", {}, h("h3", { class: "sec-t" }, "Dove e quando"), h("label", { class: "field" }, h("span", {}, "Indirizzo di consegna"), f.indirizzo),
+      h("div", { class: "two" }, h("label", { class: "field" }, h("span", {}, "Giorno"), f.giorno), h("label", { class: "field" }, h("span", {}, "Ora"), f.ora)),
+      h("div", { class: "btns", style: { alignItems: "end" } }, h("label", { class: "field", style: { flex: "0 1 130px" } }, h("span", {}, "Chilometri"), f.km), calc, o?.indirizzo ? h("a", { class: "btn", href: "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(o.indirizzo), target: "_blank", rel: "noopener" }, "Apri il percorso") : null), kmNote),
+    h("section", {}, h("h3", { class: "sec-t" }, "A che punto è"), seg),
+    h("div", { class: "two" }, h("label", { class: "field" }, h("span", {}, "Totale in euro"), f.totale), h("label", { class: "field" }, h("span", {}, "Note"), f.note)),
+    err, h("div", { class: "btns" }, save,
+      o && o.stato !== "consegnato" ? h("button", { class: "btn ok", type: "button", onclick: async (x) => { x.target.disabled = true; if (await salva("consegnato")) { toast("Consegnato!"); chiudi(); } else x.target.disabled = false; } }, "Segna consegnato") : null,
+      o?.consegna_il ? h("button", { class: "btn", type: "button", onclick: () => { closeLayer(); editEvent(null, { title: `Consegna a ${o.cliente_nome}`, date: o.consegna_il, time: o.ora || "09:00", place: o.indirizzo, notes: righe(o.items), request_id: o.request_id }); } }, "Metti in agenda") : null,
+      o?.telefono ? h("a", { class: "btn wa", href: `https://wa.me/${intlPhone(o.telefono)}`, target: "_blank", rel: "noopener" }, "WhatsApp") : null,
+      o ? h("button", { class: "btn danger ghost", type: "button", onclick: async (x) => { if (x.target.dataset.ok !== "1") { x.target.dataset.ok = "1"; x.target.textContent = "Tocca di nuovo per eliminare"; return; } const { error } = await sb.from("gz_orders").delete().eq("id", o.id); if (error) return toast("Non eliminato"); toast("Ordine eliminato"); chiudi(); } }, "Elimina") : null));
+  layer(form);
+}
+
 // ---------------- notifiche e impostazioni ----------------
 const b64 = (s) => { const p = "=".repeat((4 - (s.length % 4)) % 4), raw = atob((s + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from([...raw].map((c) => c.charCodeAt(0))); };
 async function swReg() { if (!("serviceWorker" in navigator)) return null; return navigator.serviceWorker.register("/admin/sw.js", { scope: "/admin/" }); }
@@ -255,7 +383,11 @@ async function viewSettings(box) {
     h("p", {}, h("b", {}, "iPhone: "), "apri questa pagina con Safari, tocca Condividi e poi «Aggiungi alla schermata Home». Aprila dall’icona e attiva le notifiche."),
     h("p", {}, h("b", {}, "Android: "), "apri con Chrome, tocca i tre puntini e poi «Installa app».")]);
   const out = h("section", { class: "card" }, h("h2", {}, "Account"), h("p", {}, `Sei entrato come ${me.username} (${me.role === "tecnico" ? "Tecnico" : "Admin"}).`), h("div", { class: "btns" }, h("button", { class: "btn", onclick: async () => { await sb.auth.signOut(); me = null; renderLogin(); } }, "Esci")));
-  const parts = [notif, inst];
+  const sede = await farm(); const sedeIn = h("input", { value: sede?.indirizzo || "", placeholder: "Via, numero, paese", maxLength: 200 });
+  const sedeCard = h("section", { class: "card" }, h("h2", {}, "Da dove partono le consegne"), h("p", { class: "hint" }, "L’indirizzo della fattoria serve a calcolare i chilometri di ogni consegna."),
+    h("label", { class: "field" }, h("span", {}, "Indirizzo della fattoria"), sedeIn), sede?.lat ? h("span", { class: "pill ok" }, "Posizione trovata") : h("span", { class: "pill" }, "Da impostare"),
+    h("div", { class: "btns" }, h("button", { class: "btn pri", onclick: async (e) => { const a = sedeIn.value.trim(); if (!a) return toast("Scrivi l’indirizzo"); e.target.disabled = true; const g = await geocode(a); if (!g) { toast("Indirizzo non trovato: aggiungi paese e provincia"); e.target.disabled = false; return; } const { error } = await sb.from("gz_settings").upsert({ name: "fattoria", value: { indirizzo: a, lat: g.lat, lon: g.lon } }); if (error) { toast("Non salvato"); e.target.disabled = false; return; } farmCache = undefined; toast("Indirizzo salvato"); route(); } }, "Salva indirizzo")));
+  const parts = [notif, inst, sedeCard];
   try { const s = await api("status");
     parts.push(h("section", { class: "card" }, h("h2", {}, "Stato del sistema"), h("ul", { class: "users" },
       h("li", {}, h("span", {}, "Telefoni con notifiche"), h("b", {}, s.devices)),

@@ -198,3 +198,14 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .toast { position: fixed; z-index: 130; left: 50%; bottom: calc(92px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--lavagna); color: var(--carta2); padding: 11px 18px; border-radius: 12px; font-weight: 700; font-size: 15px; max-width: calc(100% - 32px); text-align: center; animation: up .3s; }
 @media (min-width: 900px) { .toast { bottom: 28px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* ---------- ordini, clienti e nuovi stati ---------- */
+.st.risposta { background: rgba(23, 96, 92, .15); color: var(--verde); } .st.richiamare { background: #F3D9A4; color: #5b3d05; } .st.completata { background: var(--verde); color: #fff; }
+.req.richiamare { box-shadow: inset 4px 0 0 #D9A441; }
+.st.o-da_preparare { background: #E2D9C4; } .st.o-pronto { background: #F3D9A4; color: #5b3d05; } .st.o-in_consegna { background: rgba(23, 96, 92, .15); color: var(--verde); } .st.o-consegnato { background: var(--verde); color: #fff; } .st.o-annullato { background: #E9D2CC; color: #7a2b1c; }
+.req.o-in_consegna { box-shadow: inset 4px 0 0 var(--verde); } .req.o-consegnato, .req.o-annullato { opacity: .78; }
+.bar-top { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.bar-top .chips { margin: 0; }
+.btn.ok { background: var(--verde); color: #fff; border-color: var(--verde); }
+.seg { flex-wrap: wrap; }
+@media (max-width: 899px) { .nav { padding: 6px 4px; font-size: 11px; min-width: 0; flex: 1 1 0; } .nav span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; } .nav b { right: 4px; } }

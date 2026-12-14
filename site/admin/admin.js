@@ -135,7 +135,7 @@ async function viewRequests(box, openId) {
   if (filtro === "aperte") q = q.in("stato", ["nuova", "vista"]); else if (filtro !== "tutte") q = q.eq("stato", filtro);
   const { data, error } = await q; if (error) throw error;
   box.replaceChildren(
-    h("div", { class: "chips", role: "group", "aria-label": "Filtra le richieste" }, FILTRI.map(([id, l]) => h("button", { class: "chip" + (filtro === id ? " on" : ""), "aria-pressed": filtro === id ? "true" : "false", onclick: () => { filtro = id; route(); } }, l))),
+    h("div", { class: "bar-top" }, h("div", { class: "chips", role: "group", "aria-label": "Filtra le richieste" }, FILTRI.map(([id, l]) => h("button", { class: "chip" + (filtro === id ? " on" : ""), "aria-pressed": filtro === id ? "true" : "false", onclick: () => { filtro = id; route(); } }, l))), h("button", { class: "btn", onclick: () => exportPanel("richieste") }, "Scarica")),
     data.length ? h("div", { class: "reqs" }, data.map((r, i) => h("button", { class: "req " + r.stato, style: { animationDelay: `${Math.min(i, 10) * 35}ms` }, onclick: () => (location.hash = "#richieste/" + r.id) },
       h("span", { class: "dot" }), h("div", {}, h("h3", {}, r.nome), h("p", {}, `${totPezzi(r)} prodotti · ${r.zona_nome || "zona non indicata"}`), h("p", {}, (r.items || []).map((x) => x.nome).join(", "))),
       h("div", { style: { display: "grid", justifyItems: "end", gap: "6px" } }, h("time", { datetime: r.created_at }, ago(r.created_at)), h("span", { class: "st " + r.stato }, STATI[r.stato]))))) : h("div", { class: "card" }, h("p", { class: "empty" }, filtro === "aperte" ? "Nessuna richiesta da gestire. Quando un cliente ne manda una, arriva qui con una notifica." : "Nessuna richiesta in questo elenco.")));
@@ -316,7 +316,7 @@ async function viewCustomers(box, openId) {
   const draw = () => { const q = cercaCli.trim().toLowerCase(), rows = data.filter((c) => !q || [c.nome, c.telefono, c.email, c.indirizzo, c.zona_nome].some((x) => (x || "").toLowerCase().includes(q)));
     list.replaceChildren(...(rows.length ? rows.map((c) => h("button", { class: "req", onclick: () => (location.hash = "#clienti/" + c.id) }, h("span", { class: "dot" }), h("div", {}, h("h3", {}, c.nome), h("p", {}, [c.telefono, c.zona_nome].filter(Boolean).join(" · ") || "Nessun recapito"), h("p", {}, c.indirizzo || "")), h("div", { style: { display: "grid", justifyItems: "end" } }, h("span", { class: "st" }, `${n[c.id] || 0} ordini`)))) : [h("div", { class: "card" }, h("p", { class: "empty" }, data.length ? "Nessun cliente con questo nome." : "Ancora nessun cliente. Si aggiungono da soli quando crei un ordine da una richiesta, oppure con «Nuovo cliente»."))])); };
   const cerca = h("input", { type: "search", placeholder: "Cerca per nome, telefono, paese…", value: cercaCli, "aria-label": "Cerca cliente", oninput: (e) => { cercaCli = e.target.value; draw(); } });
-  box.replaceChildren(h("div", { class: "bar-top" }, h("div", { class: "field", style: { flex: "1 1 220px" } }, cerca), h("button", { class: "btn pri", onclick: () => editCustomer(null) }, "+ Nuovo cliente")), list); draw();
+  box.replaceChildren(h("div", { class: "bar-top" }, h("div", { class: "field", style: { flex: "1 1 220px" } }, cerca), h("button", { class: "btn", onclick: () => exportPanel("clienti") }, "Scarica"), h("button", { class: "btn pri", onclick: () => editCustomer(null) }, "+ Nuovo cliente")), list); draw();
   if (openId) { const c = data.find((x) => x.id === openId); if (c) editCustomer(c); }
 }
 async function editCustomer(c) {
@@ -344,7 +344,9 @@ async function editCustomer(c) {
 
 // ---------------- ordini ----------------
 let filtroOrd = "aperti";
-const FILTRI_ORD = [["aperti", "Da consegnare"], ["consegnato", "Consegnati"], ["tutti", "Tutti"]];
+const FILTRI_ORD = [["aperti", "Da consegnare"], ["consegnato", "Consegnati"], ["incassare", "Da incassare"], ["tutti", "Tutti"]];
+const euro = (n) => Number(n || 0).toLocaleString("it-IT", { style: "currency", currency: "EUR" });
+const resta = (o) => (o.totale == null || o.stato === "annullato" ? 0 : Math.max(0, Math.round((Number(o.totale) - Number(o.incassato || 0)) * 100) / 100));
 const righe = (items) => (items || []).map((x) => `${x.qty} ${x.nome}`).join("\n");
 const daRighe = (t) => t.split("\n").map((l) => l.trim()).filter(Boolean).map((l) => { const m = l.match(/^(\d+)\s*[x×]?\s+(.+)$/i); return m ? { qty: +m[1], nome: m[2].trim() } : { qty: 1, nome: l }; });
 async function orderFromRequest(r, giorno) {
@@ -354,17 +356,22 @@ async function orderFromRequest(r, giorno) {
 }
 async function viewOrders(box, openId) {
   setTitle("Ordini");
-  let q = sb.from("gz_orders").select("*").limit(300);
-  if (filtroOrd === "aperti") q = q.in("stato", ["da_preparare", "pronto", "in_consegna"]).order("consegna_il", { ascending: true, nullsFirst: false }); else if (filtroOrd === "consegnato") q = q.eq("stato", "consegnato").order("delivered_at", { ascending: false }); else q = q.order("created_at", { ascending: false });
-  const { data, error } = await q; if (error) throw error;
+  const { data: tutti, error } = await sb.from("gz_orders").select("*").order("created_at", { ascending: false }).limit(2000); if (error) throw error;
+  const vivi = tutti.filter((o) => o.stato !== "annullato"), ora = new Date(), delMese = (iso) => { if (!iso) return false; const d = new Date(iso); return d.getFullYear() === ora.getFullYear() && d.getMonth() === ora.getMonth(); };
+  const incMese = vivi.filter((o) => delMese(o.pagato_il)).reduce((a, o) => a + Number(o.incassato || 0), 0), incTot = vivi.reduce((a, o) => a + Number(o.incassato || 0), 0), daInc = vivi.reduce((a, o) => a + resta(o), 0), senzaPrezzo = vivi.filter((o) => o.totale == null).length;
+  const debitori = Object.values(vivi.filter((o) => resta(o) > 0).reduce((m, o) => { const k = o.customer_id || o.cliente_nome; (m[k] ||= { nome: o.cliente_nome, tot: 0, ordini: [] }); m[k].tot += resta(o); m[k].ordini.push(o); return m; }, {})).sort((a, b) => b.tot - a.tot);
+  const data = filtroOrd === "aperti" ? tutti.filter((o) => ["da_preparare", "pronto", "in_consegna"].includes(o.stato)).sort((a, b) => (a.consegna_il || "9999").localeCompare(b.consegna_il || "9999")) : filtroOrd === "consegnato" ? tutti.filter((o) => o.stato === "consegnato").sort((a, b) => (b.delivered_at || "").localeCompare(a.delivered_at || "")) : filtroOrd === "incassare" ? tutti.filter((o) => resta(o) > 0) : tutti;
+  const kk = (label, val, small, hot) => h("div", { class: "kpi" + (hot ? " hot" : "") }, h("span", {}, label), h("strong", {}, val), h("small", {}, small));
   const quando = (o) => o.consegna_il ? new Date(o.consegna_il + "T12:00:00").toLocaleDateString("it-IT", { weekday: "short", day: "numeric", month: "short" }) + (o.ora ? " · " + o.ora : "") : "giorno da decidere";
   const km = data.filter((o) => o.distanza_km != null && o.stato !== "annullato").reduce((a, o) => a + Number(o.distanza_km), 0);
   box.replaceChildren(
-    h("div", { class: "bar-top" }, h("div", { class: "chips", role: "group", "aria-label": "Filtra gli ordini" }, FILTRI_ORD.map(([id, l]) => h("button", { class: "chip" + (filtroOrd === id ? " on" : ""), "aria-pressed": filtroOrd === id ? "true" : "false", onclick: () => { filtroOrd = id; route(); } }, l))), h("button", { class: "btn pri", onclick: () => editOrder(null) }, "+ Nuovo ordine")),
+    h("div", { class: "bar-top" }, h("div", { class: "chips", role: "group", "aria-label": "Filtra gli ordini" }, FILTRI_ORD.map(([id, l]) => h("button", { class: "chip" + (filtroOrd === id ? " on" : ""), "aria-pressed": filtroOrd === id ? "true" : "false", onclick: () => { filtroOrd = id; route(); } }, l))), h("button", { class: "btn", onclick: () => exportPanel("ordini") }, "Scarica"), h("button", { class: "btn pri", onclick: () => editOrder(null) }, "+ Nuovo ordine")),
+    h("div", { class: "kpis" }, kk("Incassato questo mese", euro(incMese), MESI[ora.getMonth()]), kk("Incassato in tutto", euro(incTot), `${vivi.filter((o) => Number(o.incassato) > 0).length} ordini pagati o con acconto`), kk("Da incassare", euro(daInc), `${debitori.length} client${debitori.length === 1 ? "e" : "i"}`, daInc > 0), kk("Senza prezzo", String(senzaPrezzo), "ordini a cui manca il totale")),
+    debitori.length ? h("section", { class: "card", style: { marginBottom: "14px" } }, h("h2", {}, "Chi deve ancora pagare"), h("ul", { class: "items" }, debitori.map((d) => h("li", {}, h("span", {}, h("b", {}, d.nome), h("small", { class: "hint" }, " · " + d.ordini.map((o) => `n. ${o.numero}`).join(", ")), " ", d.ordini.length === 1 ? h("a", { href: "#ordini/" + d.ordini[0].id }, "apri") : null), h("b", {}, euro(d.tot)))))) : null,
     data.length && filtroOrd === "aperti" ? h("p", { class: "hint", style: { margin: "0 0 10px" } }, `${data.length} da consegnare${km ? ` · ${km.toLocaleString("it-IT", { maximumFractionDigits: 1 })} km di sola andata in tutto` : ""}`) : null,
     data.length ? h("div", { class: "reqs" }, data.map((o, i) => h("button", { class: "req o-" + o.stato, style: { animationDelay: `${Math.min(i, 10) * 35}ms` }, onclick: () => (location.hash = "#ordini/" + o.id) },
       h("span", { class: "dot" }), h("div", {}, h("h3", {}, `${o.cliente_nome}`), h("p", {}, `n. ${o.numero} · ${quando(o)}${o.distanza_km != null ? ` · ${String(o.distanza_km).replace(".", ",")} km` : ""}`), h("p", {}, [o.indirizzo, (o.items || []).map((x) => `${x.qty} ${x.nome}`).join(", ")].filter(Boolean).join(" — "))),
-      h("div", { style: { display: "grid", justifyItems: "end" } }, h("span", { class: "st o-" + o.stato }, OSTATI[o.stato]))))) : h("div", { class: "card" }, h("p", { class: "empty" }, filtroOrd === "aperti" ? "Nessun ordine da consegnare. Si creano da una richiesta («Crea ordine») o da qui con «Nuovo ordine»." : "Nessun ordine in questo elenco.")));
+      h("div", { style: { display: "grid", justifyItems: "end", gap: "6px" } }, h("span", { class: "st o-" + o.stato }, OSTATI[o.stato]), o.totale != null ? h("span", { class: "st " + (resta(o) > 0 ? "o-pronto" : "o-consegnato") }, resta(o) > 0 ? `da incassare ${euro(resta(o))}` : `pagato ${euro(o.totale)}`) : null)))) : h("div", { class: "card" }, h("p", { class: "empty" }, filtroOrd === "aperti" ? "Nessun ordine da consegnare. Si creano da una richiesta («Crea ordine») o da qui con «Nuovo ordine»." : "Nessun ordine in questo elenco.")));
   if (openId) { const { data: o } = await sb.from("gz_orders").select("*").eq("id", openId).maybeSingle(); if (o) editOrder(o); }
 }
 async function editOrder(o, pre = {}) {
@@ -373,7 +380,8 @@ async function editOrder(o, pre = {}) {
   const f = { cliente: h("select", { required: true }, h("option", { value: "" }, "Scegli il cliente…"), (clienti || []).map((c) => h("option", { value: c.id, selected: (o?.customer_id || c0?.id) === c.id }, c.nome))),
     items: h("textarea", { rows: 4, required: true, placeholder: "Un prodotto per riga, es.\n2 Primosale\n1 Ricotta di capra" }, righe(o?.items)), indirizzo: h("input", { value: o?.indirizzo || c0?.indirizzo || "", maxLength: 200, placeholder: "Via, numero, paese" }),
     giorno: h("input", { type: "date", value: o?.consegna_il || "" }), ora: h("input", { type: "time", value: o?.ora || "" }), km: h("input", { type: "number", step: "0.1", min: "0", max: "999", inputMode: "decimal", value: o?.distanza_km ?? "" }),
-    totale: h("input", { type: "number", step: "0.01", min: "0", inputMode: "decimal", value: o?.totale ?? "", placeholder: "Facoltativo" }), note: h("textarea", { rows: 2, maxLength: 2000 }, o?.note || "") };
+    totale: h("input", { type: "number", step: "0.01", min: "0", inputMode: "decimal", value: o?.totale ?? "", placeholder: "Es. 24,50" }), incassato: h("input", { type: "number", step: "0.01", min: "0", inputMode: "decimal", value: o?.incassato ? o.incassato : "", placeholder: "0" }),
+    metodo: h("select", {}, [["", "—"], ["contanti", "Contanti"], ["bonifico", "Bonifico"], ["carta", "Carta o POS"], ["altro", "Altro"]].map(([v, l]) => h("option", { value: v, selected: (o?.metodo || "") === v }, l))), note: h("textarea", { rows: 2, maxLength: 2000 }, o?.note || "") };
   f.cliente.addEventListener("change", () => { const c = (clienti || []).find((x) => x.id === f.cliente.value); if (c && !f.indirizzo.value) f.indirizzo.value = c.indirizzo || ""; });
   const kmNote = h("p", { class: "hint", "aria-live": "polite" }, o?.distanza_km != null ? "Chilometri di sola andata dalla fattoria." : "");
   const calc = h("button", { class: "btn", type: "button", onclick: async () => { if (!f.indirizzo.value.trim()) return toast("Scrivi prima l’indirizzo"); calc.disabled = true; kmNote.textContent = "Calcolo…"; const d = await distanza(f.indirizzo.value.trim()); calc.disabled = false; if (d.errore) { kmNote.textContent = d.errore; return; } f.km.value = d.km; geo = { lat: d.lat, lon: d.lon }; kmNote.textContent = d.stima ? `Circa ${String(d.km).replace(".", ",")} km (stima in linea d’aria, la strada non era disponibile).` : `${String(d.km).replace(".", ",")} km su strada dalla fattoria, sola andata.`; } }, "Calcola distanza");
@@ -383,8 +391,9 @@ async function editOrder(o, pre = {}) {
   const salva = async (nuovoStato) => {
     err.textContent = ""; const cli = (clienti || []).find((x) => x.id === f.cliente.value); if (!cli) { err.textContent = "Scegli il cliente (o crealo prima in Clienti)."; return false; }
     const items = daRighe(f.items.value); if (!items.length) { err.textContent = "Scrivi almeno un prodotto."; return false; }
-    const st = nuovoStato || stato, addr = f.indirizzo.value.trim() || null;
-    const row = { customer_id: cli.id, cliente_nome: cli.nome, telefono: cli.telefono || o?.telefono || null, items, indirizzo: addr, zona_nome: o?.zona_nome || cli.zona_nome || null, consegna_il: f.giorno.value || null, ora: f.ora.value || null, distanza_km: f.km.value === "" ? null : Number(f.km.value), lat: geo.lat ?? null, lon: geo.lon ?? null, stato: st, totale: f.totale.value === "" ? null : Number(f.totale.value), note: f.note.value.trim() || null, delivered_at: st === "consegnato" ? (o?.delivered_at || new Date().toISOString()) : null };
+    const st = nuovoStato || stato, addr = f.indirizzo.value.trim() || null, inc = f.incassato.value === "" ? 0 : Number(f.incassato.value);
+    if (f.totale.value !== "" && inc > Number(f.totale.value) + 0.001) { err.textContent = "L’incassato non può superare il totale."; return false; }
+    const row = { customer_id: cli.id, cliente_nome: cli.nome, telefono: cli.telefono || o?.telefono || null, items, indirizzo: addr, zona_nome: o?.zona_nome || cli.zona_nome || null, consegna_il: f.giorno.value || null, ora: f.ora.value || null, distanza_km: f.km.value === "" ? null : Number(f.km.value), lat: geo.lat ?? null, lon: geo.lon ?? null, stato: st, totale: f.totale.value === "" ? null : Number(f.totale.value), incassato: inc, metodo: f.metodo.value || null, pagato_il: inc > 0 ? (o?.pagato_il && Number(o.incassato) === inc ? o.pagato_il : new Date().toISOString()) : null, note: f.note.value.trim() || null, delivered_at: st === "consegnato" ? (o?.delivered_at || new Date().toISOString()) : null };
     const { error } = o ? await sb.from("gz_orders").update(row).eq("id", o.id) : await sb.from("gz_orders").insert({ ...row, created_by: me.user_id });
     if (error) { console.error(error); err.textContent = "Non salvato, riprova."; return false; }
     if (st === "consegnato" && o?.request_id) await sb.from("gz_requests").update({ stato: "completata" }).eq("id", o.request_id);
@@ -399,13 +408,49 @@ async function editOrder(o, pre = {}) {
       h("div", { class: "two" }, h("label", { class: "field" }, h("span", {}, "Giorno"), f.giorno), h("label", { class: "field" }, h("span", {}, "Ora"), f.ora)),
       h("div", { class: "btns", style: { alignItems: "end" } }, h("label", { class: "field", style: { flex: "0 1 130px" } }, h("span", {}, "Chilometri"), f.km), calc, o?.indirizzo ? h("a", { class: "btn", href: "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(o.indirizzo), target: "_blank", rel: "noopener" }, "Apri il percorso") : null), kmNote),
     h("section", {}, h("h3", { class: "sec-t" }, "A che punto è"), seg),
-    h("div", { class: "two" }, h("label", { class: "field" }, h("span", {}, "Totale in euro"), f.totale), h("label", { class: "field" }, h("span", {}, "Note"), f.note)),
+    h("section", {}, h("h3", { class: "sec-t" }, "Incasso"), h("div", { class: "two" }, h("label", { class: "field" }, h("span", {}, "Totale in euro"), f.totale), h("label", { class: "field" }, h("span", {}, "Già incassato"), f.incassato)),
+      h("div", { class: "btns", style: { alignItems: "end" } }, h("label", { class: "field", style: { flex: "0 1 170px" } }, h("span", {}, "Come ha pagato"), f.metodo), h("button", { class: "btn", type: "button", onclick: () => { if (f.totale.value === "") return toast("Scrivi prima il totale"); f.incassato.value = f.totale.value; toast("Segnato come pagato: ricordati di salvare"); } }, "Pagato tutto"))),
+    h("label", { class: "field" }, h("span", {}, "Note"), f.note),
     err, h("div", { class: "btns" }, save,
       o && o.stato !== "consegnato" ? h("button", { class: "btn ok", type: "button", onclick: async (x) => { x.target.disabled = true; if (await salva("consegnato")) { toast("Consegnato!"); chiudi(); } else x.target.disabled = false; } }, "Segna consegnato") : null,
       o?.consegna_il ? h("button", { class: "btn", type: "button", onclick: () => { closeLayer(); editEvent(null, { title: `Consegna a ${o.cliente_nome}`, date: o.consegna_il, time: o.ora || "09:00", place: o.indirizzo, notes: righe(o.items), request_id: o.request_id }); } }, "Metti in agenda") : null,
       o?.telefono ? h("a", { class: "btn wa", href: `https://wa.me/${intlPhone(o.telefono)}`, target: "_blank", rel: "noopener" }, "WhatsApp") : null,
       o ? h("button", { class: "btn danger ghost", type: "button", onclick: async (x) => { if (x.target.dataset.ok !== "1") { x.target.dataset.ok = "1"; x.target.textContent = "Tocca di nuovo per eliminare"; return; } const { error } = await sb.from("gz_orders").delete().eq("id", o.id); if (error) return toast("Non eliminato"); toast("Ordine eliminato"); chiudi(); } }, "Elimina") : null));
   layer(form);
+}
+
+// ---------------- scarica i dati (Excel o CSV) ----------------
+const giornoIt = (iso) => (iso ? new Date(iso.length === 10 ? iso + "T12:00:00" : iso).toLocaleDateString("it-IT") : "");
+const cella = (v) => { if (v == null) return ""; if (typeof v === "number") return v; const t = String(v); return /^[=+\-@\t\r]/.test(t) ? "'" + t : t; }; // niente formule dai testi scritti dai clienti
+const prodottiTxt = (items) => (items || []).map((x) => `${x.qty} ${x.nome}`).join(", ");
+async function exportRows(cosa) {
+  if (cosa === "richieste") { const { data, error } = await sb.from("gz_requests").select("*").order("created_at", { ascending: false }).limit(5000); if (error) throw error;
+    return [["Data", "Nome", "Telefono", "E-mail", "Zona", "Indirizzo", "Prodotti", "Quando", "Note", "Stato"], ...data.map((r) => [giornoIt(r.created_at), r.nome, r.telefono, r.email, r.zona_nome, r.indirizzo, prodottiTxt(r.items), r.quando, r.note, STATI[r.stato] || r.stato])]; }
+  const { data: ord, error } = await sb.from("gz_orders").select("*").order("numero", { ascending: false }).limit(5000); if (error) throw error;
+  if (cosa === "ordini") return [["N.", "Creato il", "Cliente", "Telefono", "Prodotti", "Indirizzo", "Zona", "Consegna il", "Ora", "Km", "Stato", "Totale €", "Incassato €", "Da incassare €", "Come ha pagato", "Pagato il", "Consegnato il", "Note"],
+    ...ord.map((o) => [o.numero, giornoIt(o.created_at), o.cliente_nome, o.telefono, prodottiTxt(o.items), o.indirizzo, o.zona_nome, giornoIt(o.consegna_il), o.ora, o.distanza_km == null ? "" : Number(o.distanza_km), OSTATI[o.stato], o.totale == null ? "" : Number(o.totale), Number(o.incassato || 0), resta(o), o.metodo, giornoIt(o.pagato_il), giornoIt(o.delivered_at), o.note])];
+  const { data: cli, error: e2 } = await sb.from("gz_customers").select("*").order("nome").limit(5000); if (e2) throw e2;
+  return [["Nome", "Telefono", "E-mail", "Indirizzo", "Zona", "Note", "Ordini", "Totale ordini €", "Incassato €", "Da incassare €"], ...cli.map((c) => { const suoi = ord.filter((o) => o.customer_id === c.id && o.stato !== "annullato");
+    return [c.nome, c.telefono, c.email, c.indirizzo, c.zona_nome, c.note, suoi.length, suoi.reduce((a, o) => a + Number(o.totale || 0), 0), suoi.reduce((a, o) => a + Number(o.incassato || 0), 0), suoi.reduce((a, o) => a + resta(o), 0)]; })];
+}
+const scarica = (blob, nome) => { const a = h("a", { href: URL.createObjectURL(blob), download: nome }); document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500); };
+let xlsxLoad; const loadXlsx = () => (xlsxLoad ||= new Promise((ok, no) => { const sc = h("script", { src: "/admin/vendor/xlsx.mini.min.js", onload: () => ok(window.XLSX), onerror: () => { xlsxLoad = null; no(new Error("xlsx")); } }); document.head.append(sc); }));
+const NOMI = { richieste: "Richieste", ordini: "Ordini", clienti: "Clienti" };
+async function exportData(cosa, fmt) {
+  const parti = cosa === "tutto" ? ["richieste", "ordini", "clienti"] : [cosa], oggi = ymd(new Date());
+  const fogli = []; for (const p of parti) fogli.push([p, (await exportRows(p)).map((r) => r.map(cella))]);
+  if (fmt === "csv") { fogli.forEach(([p, rows], i) => setTimeout(() => scarica(new Blob(["﻿" + rows.map((r) => r.map((v) => { const t = typeof v === "number" ? String(v).replace(".", ",") : String(v); return /[";\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; }).join(";")).join("\r\n")], { type: "text/csv;charset=utf-8" }), `graziosa-${p}-${oggi}.csv`), i * 700)); return fogli.length; }
+  const X = await loadXlsx(), wb = X.utils.book_new();
+  fogli.forEach(([p, rows]) => { const ws = X.utils.aoa_to_sheet(rows); ws["!cols"] = rows[0].map((_, c) => ({ wch: Math.min(46, Math.max(10, ...rows.slice(0, 200).map((r) => String(r[c] ?? "").length + 2))) })); X.utils.book_append_sheet(wb, ws, NOMI[p]); });
+  scarica(new Blob([X.write(wb, { bookType: "xlsx", type: "array" })], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), `graziosa-${cosa}-${oggi}.xlsx`); return fogli.length;
+}
+function exportPanel(sez) {
+  const go = (cosa, fmt) => async (e) => { e.target.disabled = true; try { const n = await exportData(cosa, fmt); toast(fmt === "csv" && n > 1 ? "Scarico 3 file CSV" : "File scaricato"); } catch (x) { console.error(x); toast("Non riesco a scaricare: riprova"); } e.target.disabled = false; };
+  layer(h("aside", { class: "panel", role: "dialog", "aria-modal": "true", "aria-label": "Scarica i dati" },
+    h("div", { class: "panel-head" }, h("h2", { style: { flex: 1 } }, "Scarica i dati"), h("button", { class: "x", "aria-label": "Chiudi", onclick: closeLayer }, "×")),
+    h("section", {}, h("h3", { class: "sec-t" }, NOMI[sez]), h("div", { class: "btns" }, h("button", { class: "btn pri", onclick: go(sez, "xlsx") }, "Excel"), h("button", { class: "btn", onclick: go(sez, "csv") }, "CSV"))),
+    h("section", {}, h("h3", { class: "sec-t" }, "Tutto insieme: richieste, ordini e clienti"), h("div", { class: "btns" }, h("button", { class: "btn pri", onclick: go("tutto", "xlsx") }, "Excel, un file con 3 fogli"), h("button", { class: "btn", onclick: go("tutto", "csv") }, "CSV, 3 file"))),
+    h("p", { class: "hint" }, "I file contengono nomi, telefoni e indirizzi dei clienti: tienili al sicuro e non inoltrarli.")));
 }
 
 // ---------------- notifiche e impostazioni ----------------

@@ -41,3 +41,6 @@ insert into storage.buckets(id, name, public, file_size_limit) values ('graziosa
 create policy "graziosa attivita leggi" on storage.objects for select to authenticated using (bucket_id = 'graziosa-attivita' and public.gz_is_staff());
 create policy "graziosa attivita carica" on storage.objects for insert to authenticated with check (bucket_id = 'graziosa-attivita' and public.gz_is_staff());
 create policy "graziosa attivita elimina" on storage.objects for delete to authenticated using (bucket_id = 'graziosa-attivita' and public.gz_is_staff());
+
+-- incassi sugli ordini
+alter table public.gz_orders add column if not exists incassato numeric(8,2) not null default 0, add column if not exists pagato_il timestamptz, add column if not exists metodo text;

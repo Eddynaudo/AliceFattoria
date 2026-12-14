@@ -14,7 +14,8 @@ let req = {}; try { req = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch
 Object.keys(req).forEach((k) => { if (!byId[k]) delete req[k]; });
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(req)); } catch (e) {} drawCount(); };
 const count = () => Object.values(req).reduce((a, b) => a + b, 0);
-function drawCount() { const b = $("#req-count"), n = count(); b.hidden = !n; b.textContent = n; }
+function drawCount() { const b = $("#req-count"), n = count(); b.hidden = !n; b.textContent = n;
+  const bar = $("#bar"); if (bar) { bar.classList.toggle("has-items", !!n); $("#bar-t").textContent = n ? "La tua richiesta" : "Fai una richiesta"; $("#bar-s").textContent = n ? `${n} ${n === 1 ? "prodotto scelto" : "prodotti scelti"} · rivedi e invia` : "Scegli i prodotti, poi mandamela"; $("#bar-n").textContent = n || "+"; } }
 function setQty(id, q, quiet) { if (q <= 0) delete req[id]; else req[id] = Math.min(20, q); save(); drawGrid(); if (!quiet && q > 0) { const btn = $("#req-btn"); btn.classList.remove("bump"); void btn.offsetWidth; btn.classList.add("bump"); } }
 
 // quando c'è: "tutto l'anno", "a giugno", "da marzo a novembre", "luglio e agosto"
@@ -40,9 +41,23 @@ function drawGrid() {
     h("button", { type: "button", class: "card-pic", onclick: () => openProduct(p), "aria-label": `Apri la scheda di ${p.nome}` }, pic(p)),
     h("div", { class: "card-body" }, h("h4", {}, p.nome), h("p", { class: "fmt" }, p.formato), h("p", { class: "short" }, p.breve), h("p", { class: "quando" }, quando(p.mesi)),
       h("div", { class: "card-foot" }, req[p.id] ? [stepper(p), h("span", { class: "in-req" }, `${un(p, req[p.id])} nella richiesta`)] : h("button", { type: "button", class: "add", onclick: () => { setQty(p.id, 1); toast(`${p.nome}: aggiunto alla richiesta`); } }, "Aggiungi alla richiesta"))));
-  $("#grid").replaceChildren(...(inSeason.length ? cats.flatMap((c) => [h("h3", { class: "cat-title" }, c), ...inSeason.filter((p) => p.categoria === c).map(card)]) : [h("p", { class: "empty-month" }, "In questo mese la fattoria riposa. Scrivimi lo stesso: qualcosa salta sempre fuori.")]));
+  const sx = {}; document.querySelectorAll("#grid .cat-row").forEach((r) => { sx[r.dataset.cat] = r.scrollLeft; });
+  const catId = (c) => "cat-" + cats.indexOf(c);
+  $("#grid").replaceChildren(...(inSeason.length ? [
+    cats.length > 1 ? h("nav", { class: "cat-chips", "aria-label": "Vai a una categoria" }, cats.map((c) => h("a", { href: "#" + catId(c), class: "chip", onclick: (e) => { e.preventDefault(); const t = document.getElementById(catId(c)); scrollTo({ top: t.getBoundingClientRect().top + scrollY - 144, behavior: "smooth" }); } }, c))) : null,
+    ...cats.flatMap((c) => { const list = inSeason.filter((p) => p.categoria === c);
+      return [h("h3", { class: "cat-title", id: catId(c) }, h("span", {}, c), h("small", { class: "cat-n" }, `${list.length} ${list.length === 1 ? "prodotto" : "prodotti"}`)), h("div", { class: "cat-row", "data-cat": c }, list.map(card))]; })
+  ] : [h("p", { class: "empty-month" }, "In questo mese la fattoria riposa. Scrivimi lo stesso: qualcosa salta sempre fuori.")]));
+  document.querySelectorAll("#grid .cat-row").forEach((r) => { if (sx[r.dataset.cat]) r.scrollLeft = sx[r.dataset.cat]; });
+  watchChips();
   $("#later-title").hidden = !off.length;
   $("#later").replaceChildren(...off.map((p) => h("li", {}, h("span", {}, p.nome), h("em", {}, `torna a ${MESI[nextMonth(p, month) - 1]}`))));
+}
+let chipIO = null;
+function watchChips() {
+  if (chipIO) chipIO.disconnect(); if (!("IntersectionObserver" in window)) return;
+  chipIO = new IntersectionObserver((es) => { es.forEach((e) => { if (!e.isIntersecting) return; const i = e.target.id; document.querySelectorAll(".cat-chips .chip").forEach((c) => { const on = c.getAttribute("href") === "#" + i; c.classList.toggle("is-on", on); if (on) c.parentNode.scrollTo({ left: c.offsetLeft - 14, behavior: "smooth" }); }); }); }, { rootMargin: "-130px 0px -55% 0px" });
+  document.querySelectorAll("#grid .cat-title").forEach((t) => chipIO.observe(t));
 }
 drawMonths(); drawGrid(); drawCount();
 const idle = window.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 2500 }) : (f) => setTimeout(f, 600);
@@ -120,6 +135,7 @@ function drawDrawer() {
       h("p", { class: "fine" }, "Non paghi niente adesso: ti rispondo con disponibilità, prezzo e giorno della consegna.")));
 }
 $("#req-btn").addEventListener("click", openDrawer);
+$("#bar").addEventListener("click", () => { if (count()) openDrawer(); else { const t = $("#stagione"); scrollTo({ top: t.getBoundingClientRect().top + scrollY - 70, behavior: "smooth" }); } });
 $("#veil").addEventListener("click", () => { closeSheet(); closeDrawer(); });
 addEventListener("keydown", (e) => { if (e.key === "Escape") { closeSheet(); closeDrawer(); } });
 
@@ -128,7 +144,7 @@ $("#zone tbody").replaceChildren(...cfg.zone.map((z) => h("tr", {}, h("td", {}, 
 // la macchinina parte quando si vede la mappa
 { const anim = $("#giro-anim"), car = $("#map-car"); if (anim && car) { car.style.opacity = 0; new IntersectionObserver((e, o) => { if (!e[0].isIntersecting) return; o.disconnect(); car.style.opacity = 1; try { if (matchMedia("(prefers-reduced-motion: reduce)").matches) anim.setAttribute("dur", "0.01s"); anim.beginElement(); } catch (x) {} }, { threshold: 0.3 }).observe($(".mappa")); } }
 // intestazione piena quando si esce dal racconto
-const top = $("#top"), story = $(".hero"); const onScroll = () => top.classList.toggle("is-solid", scrollY > story.offsetHeight - 90); addEventListener("scroll", onScroll, { passive: true }); onScroll();
+const top = $("#top"), story = $(".hero"); const onScroll = () => { top.classList.toggle("is-solid", scrollY > story.offsetHeight - 90); $("#bar").classList.toggle("is-on", scrollY > story.offsetHeight * .6 && innerHeight + scrollY < document.documentElement.scrollHeight - 220); }; addEventListener("scroll", onScroll, { passive: true }); onScroll();
 if (cfg.email || cfg.whatsapp) $("#foot-contacts").replaceChildren(...[cfg.whatsapp && "WhatsApp " + cfg.whatsapp, cfg.whatsapp && cfg.email && " · ", cfg.email && h("a", { href: "mailto:" + cfg.email }, cfg.email)].filter(Boolean));
 
 // conteggio visite anonimo per l'andamento del sito (niente cookie, niente dati personali)

@@ -30,11 +30,7 @@ const nextMonth = (p, from) => { for (let i = 1; i <= 12; i++) { const m = ((fro
 
 // ---------- la lavagna ----------
 const now = new Date().getMonth() + 1; let month = now; const thumbs = {};
-function drawMonths() {
-  $("#mesi").replaceChildren(...MESI.map((m, i) => h("button", { type: "button", class: "mese" + (month === i + 1 ? " is-on" : "") + (now === i + 1 ? " is-now" : ""), "aria-pressed": month === i + 1 ? "true" : "false", "aria-label": m, onclick: () => { month = i + 1; drawMonths(); drawGrid(); } }, m.slice(0, 3))));
-  $("#stagione-title").textContent = `Cosa c’è a ${MESI[month - 1]}`;
-  const on = $(".mese.is-on"), box = $("#mesi"); if (on) box.scrollLeft = on.offsetLeft - box.clientWidth / 2 + on.clientWidth / 2;
-}
+function drawMonths() {}
 const pic = (p) => p.foto ? h("img", { class: "foto", src: p.foto, alt: "", loading: "lazy", decoding: "async" }) : thumbs[p.id] ? h("img", { src: thumbs[p.id], alt: "" }) : h("span", { class: "ph" });
 const stepper = (p, cls = "") => { const q = req[p.id] || 0; return h("div", { class: "qty " + cls }, h("button", { type: "button", "aria-label": `Togli una unità di ${p.nome}`, onclick: () => setQty(p.id, q - 1) }, "−"), h("output", { "aria-live": "polite" }, q), h("button", { type: "button", "aria-label": `Aggiungi una unità di ${p.nome}`, onclick: () => setQty(p.id, q + 1) }, "+")); };
 function drawGrid() {

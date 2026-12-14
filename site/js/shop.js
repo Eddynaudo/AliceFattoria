@@ -129,7 +129,7 @@ $("#zone tbody").replaceChildren(...cfg.zone.map((z) => h("tr", {}, h("td", {}, 
 { const anim = $("#giro-anim"), car = $("#map-car"); if (anim && car) { car.style.opacity = 0; new IntersectionObserver((e, o) => { if (!e[0].isIntersecting) return; o.disconnect(); car.style.opacity = 1; try { if (matchMedia("(prefers-reduced-motion: reduce)").matches) anim.setAttribute("dur", "0.01s"); anim.beginElement(); } catch (x) {} }, { threshold: 0.3 }).observe($(".mappa")); } }
 // intestazione piena quando si esce dal racconto
 const top = $("#top"), story = $(".hero"); const onScroll = () => top.classList.toggle("is-solid", scrollY > story.offsetHeight - 90); addEventListener("scroll", onScroll, { passive: true }); onScroll();
-if (cfg.email || cfg.whatsapp) $("#foot-contacts").textContent = [cfg.whatsapp && "WhatsApp " + cfg.whatsapp, cfg.email].filter(Boolean).join(" · ");
+if (cfg.email || cfg.whatsapp) $("#foot-contacts").replaceChildren(...[cfg.whatsapp && "WhatsApp " + cfg.whatsapp, cfg.whatsapp && cfg.email && " · ", cfg.email && h("a", { href: "mailto:" + cfg.email }, cfg.email)].filter(Boolean));
 
 // conteggio visite anonimo per l'andamento del sito (niente cookie, niente dati personali)
 try { if (cfg.supabase && !/bot|crawl|spider|headless/i.test(navigator.userAgent)) { let sid = sessionStorage.getItem("gz-sid"); if (!sid) { sid = Math.random().toString(36).slice(2) + Date.now().toString(36); sessionStorage.setItem("gz-sid", sid); }

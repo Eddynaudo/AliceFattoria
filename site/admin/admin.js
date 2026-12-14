@@ -293,11 +293,28 @@ async function farm() { if (farmCache !== undefined) return farmCache; const { d
 async function geocode(addr) { try { const r = await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=it&q=" + encodeURIComponent(addr), { headers: { "Accept-Language": "it" } }); const j = await r.json(); return j[0] ? { lat: +j[0].lat, lon: +j[0].lon } : null; } catch (e) { return null; } }
 const linea = (a, b) => { const R = 6371, t = (x) => (x * Math.PI) / 180, dLa = t(b.lat - a.lat), dLo = t(b.lon - a.lon), q = Math.sin(dLa / 2) ** 2 + Math.cos(t(a.lat)) * Math.cos(t(b.lat)) * Math.sin(dLo / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(q)); };
 // restituisce { km, stima, lat, lon } oppure { errore }
-async function distanza(addr) {
+async function distanza(addr, g0) {
   const f = await farm(); if (!f?.lat) return { errore: "Imposta prima l’indirizzo della fattoria in Impostazioni." };
-  const g = await geocode(addr); if (!g) return { errore: "Indirizzo non trovato: controlla via, numero e paese." };
+  const g = g0 || (await geocode(addr)); if (!g) return { errore: "Indirizzo non trovato: controlla via, numero e paese." };
   try { const r = await fetch(`https://router.project-osrm.org/route/v1/driving/${f.lon},${f.lat};${g.lon},${g.lat}?overview=false`); const j = await r.json(); if (j.routes?.[0]) return { km: Math.round(j.routes[0].distance / 100) / 10, stima: false, ...g }; } catch (e) {}
   return { km: Math.round(linea(f, g) * 13) / 10, stima: true, ...g };
+}
+
+// suggerimenti mentre si scrive l'indirizzo (Photon, su dati OpenStreetMap), con precedenza ai posti vicini alla fattoria
+function autoAddr(input, onPick) {
+  const box = h("ul", { class: "sugg", role: "listbox", hidden: true }); let t = null, ctl = null, ultimo = "";
+  const chiudi = () => { box.hidden = true; box.replaceChildren(); };
+  const testo = (p) => { const via = [p.street || p.name, p.housenumber].filter(Boolean).join(" "), paese = p.city || p.town || p.village || p.locality || p.district || ""; return [via !== paese ? via : "", [p.postcode, paese].filter(Boolean).join(" "), p.county && p.county !== paese ? p.county.replace(/^Provincia di /i, "") : ""].filter(Boolean).join(", "); };
+  input.setAttribute("autocomplete", "off"); input.setAttribute("aria-autocomplete", "list");
+  input.addEventListener("input", () => { clearTimeout(t); const q = input.value.trim(); if (q.length < 4) return chiudi();
+    t = setTimeout(async () => { try { ctl?.abort(); ctl = new AbortController(); ultimo = q; const f = await farm();
+      const r = await fetch(`https://photon.komoot.io/api/?limit=6&q=${encodeURIComponent(q)}${f?.lat ? `&lat=${f.lat}&lon=${f.lon}` : "&lat=44.4&lon=8.9"}`, { signal: ctl.signal }); const j = await r.json(); if (ultimo !== input.value.trim()) return;
+      const visti = new Set(), voci = (j.features || []).filter((x) => x.properties?.countrycode === "IT").map((x) => ({ label: testo(x.properties), lat: x.geometry.coordinates[1], lon: x.geometry.coordinates[0] })).filter((x) => x.label && !visti.has(x.label) && visti.add(x.label)).slice(0, 5);
+      if (!voci.length) return chiudi();
+      box.replaceChildren(...voci.map((v) => h("li", { role: "option" }, h("button", { type: "button", onmousedown: (e) => e.preventDefault(), onclick: () => { input.value = v.label; chiudi(); onPick && onPick(v); } }, v.label)))); box.hidden = false;
+    } catch (e) { if (e.name !== "AbortError") chiudi(); } }, 320); });
+  input.addEventListener("blur", () => setTimeout(chiudi, 180)); input.addEventListener("keydown", (e) => { if (e.key === "Escape") chiudi(); });
+  return h("div", { class: "addr" }, input, box);
 }
 
 // ---------------- clienti ----------------
@@ -321,7 +338,7 @@ async function viewCustomers(box, openId) {
 }
 async function editCustomer(c) {
   const f = { nome: h("input", { value: c?.nome || "", required: true, maxLength: 120 }), telefono: h("input", { type: "tel", value: c?.telefono || "", maxLength: 40 }), email: h("input", { type: "email", value: c?.email || "", maxLength: 160 }),
-    indirizzo: h("input", { value: c?.indirizzo || "", maxLength: 200, placeholder: "Via, numero, paese" }), zona: h("input", { value: c?.zona_nome || "", maxLength: 80, placeholder: "Facoltativo" }), note: h("textarea", { rows: 3, maxLength: 2000 }, c?.note || "") };
+    indirizzo: h("input", { id: "cli-addr", value: c?.indirizzo || "", maxLength: 200, placeholder: "Via, numero, paese" }), zona: h("input", { value: c?.zona_nome || "", maxLength: 80, placeholder: "Facoltativo" }), note: h("textarea", { rows: 3, maxLength: 2000 }, c?.note || "") };
   const err = h("p", { class: "err", role: "alert" }), save = h("button", { class: "btn pri", type: "submit" }, c ? "Salva" : "Crea cliente");
   const { data: ords } = c ? await sb.from("gz_orders").select("id, numero, stato, consegna_il, created_at").eq("customer_id", c.id).order("created_at", { ascending: false }).limit(30) : { data: [] };
   const chiudi = () => { closeLayer(); history.replaceState(null, "", "#clienti"); route(); };
@@ -334,7 +351,7 @@ async function editCustomer(c) {
     h("div", { class: "panel-head" }, h("h2", {}, c ? c.nome : "Nuovo cliente"), h("button", { class: "x", type: "button", "aria-label": "Chiudi", onclick: chiudi }, "×")),
     h("label", { class: "field" }, h("span", {}, "Nome e cognome"), f.nome),
     h("div", { class: "two" }, h("label", { class: "field" }, h("span", {}, "Telefono"), f.telefono), h("label", { class: "field" }, h("span", {}, "E-mail"), f.email)),
-    h("label", { class: "field" }, h("span", {}, "Indirizzo di consegna"), f.indirizzo), h("label", { class: "field" }, h("span", {}, "Zona"), f.zona), h("label", { class: "field" }, h("span", {}, "Note"), f.note),
+    h("div", { class: "field" }, h("label", { for: "cli-addr" }, "Indirizzo di consegna"), autoAddr(f.indirizzo)), h("label", { class: "field" }, h("span", {}, "Zona"), f.zona), h("label", { class: "field" }, h("span", {}, "Note"), f.note),
     c ? h("section", {}, h("h3", { class: "sec-t" }, "Contatta"), h("div", { class: "btns" }, c.telefono ? h("a", { class: "btn wa", href: `https://wa.me/${intlPhone(c.telefono)}`, target: "_blank", rel: "noopener" }, "WhatsApp") : null, c.telefono ? h("a", { class: "btn", href: "tel:" + c.telefono }, "Chiama") : null, c.email ? h("a", { class: "btn", href: "mailto:" + c.email }, "E-mail") : null)) : null,
     c ? h("section", {}, h("h3", { class: "sec-t" }, "Ordini di questo cliente"), (ords || []).length ? h("ul", { class: "items" }, ords.map((o) => h("li", {}, h("a", { href: "#ordini/" + o.id }, `Ordine n. ${o.numero}${o.consegna_il ? " · " + new Date(o.consegna_il + "T12:00:00").toLocaleDateString("it-IT") : ""}`), h("b", {}, OSTATI[o.stato])))) : h("p", { class: "hint" }, "Ancora nessun ordine."),
       h("div", { class: "btns", style: { marginTop: "8px" } }, h("button", { class: "btn", type: "button", onclick: () => { closeLayer(); editOrder(null, { customer: c }); } }, "+ Nuovo ordine per questo cliente"))) : null,
@@ -379,7 +396,7 @@ async function editOrder(o, pre = {}) {
   const { data: clienti } = await sb.from("gz_customers").select("id, nome, telefono, indirizzo, zona_nome").order("nome").limit(1000);
   const c0 = pre.customer || null; let stato = o?.stato || "da_preparare", geo = o ? { lat: o.lat, lon: o.lon } : {};
   const f = { cliente: h("select", { required: true }, h("option", { value: "" }, "Scegli il cliente…"), (clienti || []).map((c) => h("option", { value: c.id, selected: (o?.customer_id || c0?.id) === c.id }, c.nome))),
-    indirizzo: h("input", { value: o?.indirizzo || c0?.indirizzo || "", maxLength: 200, placeholder: "Via, numero, paese" }),
+    indirizzo: h("input", { id: "ord-addr", value: o?.indirizzo || c0?.indirizzo || "", maxLength: 200, placeholder: "Via, numero, paese" }),
     giorno: h("input", { type: "date", value: o?.consegna_il || "" }), ora: h("input", { type: "time", value: o?.ora || "" }), km: h("input", { type: "number", step: "0.1", min: "0", max: "999", inputMode: "decimal", value: o?.distanza_km ?? "" }),
     totale: h("input", { type: "number", step: "0.01", min: "0", inputMode: "decimal", value: o?.totale ?? "", placeholder: "Es. 24,50" }), incassato: h("input", { type: "number", step: "0.01", min: "0", inputMode: "decimal", value: o?.incassato ? o.incassato : "", placeholder: "0" }),
     metodo: h("select", {}, [["", "—"], ["contanti", "Contanti"], ["bonifico", "Bonifico"], ["carta", "Carta o POS"], ["altro", "Altro"]].map(([v, l]) => h("option", { value: v, selected: (o?.metodo || "") === v }, l))), note: h("textarea", { rows: 2, maxLength: 2000 }, o?.note || "") };
@@ -398,7 +415,8 @@ async function editOrder(o, pre = {}) {
   drawItems();
   f.cliente.addEventListener("change", () => { const c = (clienti || []).find((x) => x.id === f.cliente.value); if (c && !f.indirizzo.value) f.indirizzo.value = c.indirizzo || ""; });
   const kmNote = h("p", { class: "hint", "aria-live": "polite" }, o?.distanza_km != null ? "Chilometri di sola andata dalla fattoria." : "");
-  const calc = h("button", { class: "btn", type: "button", onclick: async () => { if (!f.indirizzo.value.trim()) return toast("Scrivi prima l’indirizzo"); calc.disabled = true; kmNote.textContent = "Calcolo…"; const d = await distanza(f.indirizzo.value.trim()); calc.disabled = false; if (d.errore) { kmNote.textContent = d.errore; return; } f.km.value = d.km; geo = { lat: d.lat, lon: d.lon }; kmNote.textContent = d.stima ? `Circa ${String(d.km).replace(".", ",")} km (stima in linea d’aria, la strada non era disponibile).` : `${String(d.km).replace(".", ",")} km su strada dalla fattoria, sola andata.`; } }, "Calcola distanza");
+  let scelto = null;
+  const calc = h("button", { class: "btn", type: "button", onclick: async () => { if (!f.indirizzo.value.trim()) return toast("Scrivi prima l’indirizzo"); calc.disabled = true; kmNote.textContent = "Calcolo…"; const a = f.indirizzo.value.trim(), d = await distanza(a, scelto && scelto.label === a ? scelto : null); calc.disabled = false; if (d.errore) { kmNote.textContent = d.errore; return; } f.km.value = d.km; geo = { lat: d.lat, lon: d.lon }; kmNote.textContent = d.stima ? `Circa ${String(d.km).replace(".", ",")} km (stima in linea d’aria, la strada non era disponibile).` : `${String(d.km).replace(".", ",")} km su strada dalla fattoria, sola andata.`; } }, "Calcola distanza");
   const seg = h("div", { class: "seg" }); const drawSeg = () => seg.replaceChildren(...Object.keys(OSTATI).map((s) => h("button", { type: "button", class: stato === s ? "on" : "", onclick: () => { stato = s; drawSeg(); } }, OSTATI[s]))); drawSeg();
   const err = h("p", { class: "err", role: "alert" }), save = h("button", { class: "btn pri", type: "submit" }, o ? "Salva" : "Crea ordine");
   const chiudi = () => { closeLayer(); history.replaceState(null, "", "#ordini"); if (view === "ordini") route(); else location.hash = "#ordini"; };
@@ -418,7 +436,7 @@ async function editOrder(o, pre = {}) {
     o?.request_id ? h("p", { class: "hint" }, h("a", { href: "#richieste/" + o.request_id }, "Apri la richiesta da cui nasce questo ordine")) : null,
     h("label", { class: "field" }, h("span", {}, "Cliente"), f.cliente),
     h("section", {}, h("h3", { class: "sec-t" }, "Prodotti"), h("div", { class: "field" }, tendina), scelti, h("div", { class: "altro" }, h("div", { class: "field" }, altro), altroBtn)),
-    h("section", {}, h("h3", { class: "sec-t" }, "Dove e quando"), h("label", { class: "field" }, h("span", {}, "Indirizzo di consegna"), f.indirizzo),
+    h("section", {}, h("h3", { class: "sec-t" }, "Dove e quando"), h("div", { class: "field" }, h("label", { for: "ord-addr" }, "Indirizzo di consegna"), autoAddr(f.indirizzo, (v) => { scelto = v; calc.click(); })), h("p", { class: "hint" }, "Inizia a scrivere: compaiono gli indirizzi tra cui scegliere, e i chilometri si calcolano da soli."),
       h("div", { class: "two" }, h("label", { class: "field" }, h("span", {}, "Giorno"), f.giorno), h("label", { class: "field" }, h("span", {}, "Ora"), f.ora)),
       h("div", { class: "btns", style: { alignItems: "end" } }, h("label", { class: "field", style: { flex: "0 1 130px" } }, h("span", {}, "Chilometri"), f.km), calc, o?.indirizzo ? h("a", { class: "btn", href: "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(o.indirizzo), target: "_blank", rel: "noopener" }, "Apri il percorso") : null), kmNote),
     h("section", {}, h("h3", { class: "sec-t" }, "A che punto è"), seg),

@@ -1,10 +1,10 @@
 # La Graziosa — sito con bottega (dimostrativo)
 
-Repository: Eddynaudo/AliceFattoria. Indirizzo di prova (non indicizzato): https://eddynaudo.github.io/AliceFattoria/ — area di gestione: https://eddynaudo.github.io/AliceFattoria/admin/
+Repository: Eddynaudo/AliceFattoria. Sito: https://www.agricolalagraziosa.it/ (per ora non indicizzato) — area di gestione: https://www.agricolalagraziosa.it/admin/
 
 Database: progetto Supabase «Valeria Lo Duca» (`refxabkztqrnfvcyqrgx`, contenitore «Siti e clienti»), tabelle `gz_*`, funzione `gz-api`.
 
-Dominio: quando si collega, nel workflow `.github/workflows/deploy-pages.yml` togliere `SITE_BASE` e aggiungere `SITE_DOMAIN: www.dominio.it`.
+Dominio su Register.it (account del titolare): `www` CNAME `eddynaudo.github.io.`, dominio nudo con i 4 record A di GitHub Pages; i record MX della posta non vanno toccati. In GitHub → Settings → Pages il dominio è `www.agricolalagraziosa.it`.
 
 - `site/` — il sito: `index.html`, `site.css`, `js/hero3d.js` (racconto 3D), `js/models.js` (modelli dei prodotti), `js/shop.js` (bottega e cassetta)
 - `site/data/products.json` — prodotti e prezzi; `site/data/config.json` — WhatsApp, e-mail, spedizione

@@ -25,7 +25,7 @@ let me = null, view = "andamento", newCount = 0, chan = null, unlocked = false, 
 // ---------------- accesso ----------------
 function renderLogin(mode = "login", msg = "") {
   const err = h("p", { class: "err", role: "alert" }, msg);
-  const user = h("input", { id: "u", autocomplete: "username", required: true, placeholder: "Es. Alice2026", autocapitalize: "off" });
+  const user = h("input", { id: "u", autocomplete: "username", required: true, autocapitalize: "off", spellcheck: "false" });
   const pass = h("input", { id: "p", type: "password", autocomplete: mode === "login" ? "current-password" : "new-password", required: true, minLength: 8 });
   const pass2 = mode === "first" ? h("input", { id: "p2", type: "password", autocomplete: "new-password", required: true, minLength: 8 }) : null;
   const go = h("button", { class: "btn pri", type: "submit" }, mode === "login" ? "Entra" : "Attiva l’account");

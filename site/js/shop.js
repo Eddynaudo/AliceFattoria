@@ -229,7 +229,7 @@ function drawDrawer() {
       const j = await r.json().catch(() => ({}));
       if (!r.ok || !j.ok) throw new Error(j.error === "TROPPE_RICHIESTE" ? "Hai già mandato diverse richieste: riprova tra qualche minuto." : "Non sono riuscita a ricevere la richiesta. Riprova, oppure scrivimi.");
       const nome = form.nome.split(" ")[0]; req = {}; save(); drawGrid(); $("#toast").hidden = true;
-      d.replaceChildren(head, h("div", { class: "empty sent" }, h("p", { class: "sent-big" }, `Grazie ${nome}, la tua richiesta è arrivata.`), h("p", {}, "Mi arriva subito sul telefono. Ti rispondo con disponibilità, prezzo e giorno in cui passo" + (z ? `: nella tua zona di solito ${z.giorno}.` : ".")), h("button", { class: "btn btn-ink", type: "button", onclick: closeDrawer }, "Torna al sito")));
+      d.replaceChildren(head, h("div", { class: "empty sent" }, h("p", { class: "sent-big" }, `Grazie ${nome}, la tua richiesta è arrivata.`), h("p", {}, "Mi arriva subito sul telefono. Ti rispondo con disponibilità, prezzo e giorno in cui passo" + (z && ["vicino", "valle", "citta"].includes(z.id) ? `: nella tua zona di solito passo ${z.giorno}.` : ".")), h("button", { class: "btn btn-ink", type: "button", onclick: closeDrawer }, "Torna al sito")));
     } catch (x) { toast(x.message); btn.disabled = false; btn.textContent = "Invia la richiesta"; }
   };
   const hp = h("input", { type: "text", name: "sito", tabindex: "-1", autocomplete: "off", class: "hp", "aria-hidden": "true" });
@@ -239,7 +239,7 @@ function drawDrawer() {
         return h("li", {}, h("span", { class: "lp" }, pic(p)), h("div", {}, h("strong", {}, p.nome), h("small", {}, off ? `${p.formato} · torna a ${MESI[nextMonth(p, now) - 1]}, la tengo da parte` : p.formato),
           h("div", { class: "row" }, h("div", { class: "qty" }, h("button", { type: "button", "aria-label": `Togli una unità di ${p.nome}`, onclick: () => { setQty(k, q - 1, true); drawDrawer(); } }, "−"), h("output", {}, q), h("button", { type: "button", "aria-label": `Aggiungi una unità di ${p.nome}`, onclick: () => { setQty(k, q + 1, true); drawDrawer(); } }, "+")), h("small", {}, un(p, q))))); })),
       h("fieldset", {}, h("legend", {}, "La tua zona"),
-        cfg.zone.map((z) => h("label", { class: "opt" }, h("input", { type: "radio", name: "zona", checked: form.zona === z.id, onchange: () => { form.zona = z.id; saveForm(); } }), h("span", {}, h("b", {}, z.nome), h("small", {}, z.distanza), h("i", {}, `passo ${z.giorno}`))))),
+        cfg.zone.map((z) => h("label", { class: "opt" }, h("input", { type: "radio", name: "zona", checked: form.zona === z.id, onchange: () => { form.zona = z.id; saveForm(); } }), h("span", {}, h("b", {}, z.nome), h("small", {}, z.distanza), h("i", {}, ["vicino", "valle", "citta"].includes(z.id) ? `passo ${z.giorno}` : z.giorno))))),
       drawerAddr.el,
       h("label", { class: "field" }, h("span", {}, "Quando ti trovo (facoltativo)"), inp("quando", "Es. dopo le 17, oppure il sabato mattina")),
       h("label", { class: "field" }, h("span", {}, "Nome"), inp("nome", "Nome e cognome", "input", "text", "name")),
@@ -314,7 +314,7 @@ function drawDrawer() {
     cfg.email ? h("a", { class: "sc-c", href: "mailto:" + cfg.email }, h("span", { class: "sc-i", "aria-hidden": "true" }, "✉️"), h("span", {}, h("small", {}, "E-mail"), h("b", {}, cfg.email))) : null,
     cfg.whatsapp ? h("a", { class: "sc-c", href: `https://wa.me/${String(cfg.whatsapp).replace(/\D/g, "")}`, target: "_blank", rel: "noopener" }, h("span", { class: "sc-i", "aria-hidden": "true" }, "💬"), h("span", {}, h("small", {}, "WhatsApp"), h("b", {}, cfg.whatsapp))) : null,
     cfg.instagram ? h("a", { class: "sc-c", href: `https://www.instagram.com/${cfg.instagram}/`, target: "_blank", rel: "noopener" }, h("span", { class: "sc-i", "aria-hidden": "true" }, "📷"), h("span", {}, h("small", {}, "Instagram"), h("b", {}, "@" + cfg.instagram))) : null,
-    h("div", { class: "sc-c sc-static" }, h("span", { class: "sc-i", "aria-hidden": "true" }, "🚗"), h("span", {}, h("small", {}, "Consegne"), h("b", {}, "A mano, nella mia zona"), h("small", {}, cfg.zone.map((z) => `${z.nome}: ${z.giorno}`).join(" · ")))),
+    h("div", { class: "sc-c sc-static" }, h("span", { class: "sc-i", "aria-hidden": "true" }, "🚗"), h("span", {}, h("small", {}, "Consegne"), h("b", {}, "Di persona, ovunque"), h("small", {}, "Soprattutto nel Nord Italia; le altre zone le valuto su richiesta, così nessuno resta escluso."))),
   ].filter(Boolean));
 })();
 $("#req-btn").addEventListener("click", openDrawer);

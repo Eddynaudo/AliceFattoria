@@ -137,7 +137,7 @@ async function viewRequests(box, openId) {
   box.replaceChildren(
     h("div", { class: "bar-top" }, h("div", { class: "chips", role: "group", "aria-label": "Filtra le richieste" }, FILTRI.map(([id, l]) => h("button", { class: "chip" + (filtro === id ? " on" : ""), "aria-pressed": filtro === id ? "true" : "false", onclick: () => { filtro = id; route(); } }, l))), h("button", { class: "btn", onclick: () => exportPanel("richieste") }, "Scarica")),
     data.length ? h("div", { class: "reqs" }, data.map((r, i) => h("button", { class: "req " + r.stato, style: { animationDelay: `${Math.min(i, 10) * 35}ms` }, onclick: () => (location.hash = "#richieste/" + r.id) },
-      h("span", { class: "dot" }), h("div", {}, h("h3", {}, r.nome), h("p", {}, `${totPezzi(r)} prodotti · ${r.zona_nome || "zona non indicata"}`), h("p", {}, (r.items || []).map((x) => x.nome).join(", ")), r.distanza_km != null ? h("p", { class: "geo-line" }, `📍 ${kmIt(r.distanza_km)} km · 🚗 ${r.tempo_auto_min} min · 🏍️ ${r.tempo_moto_min} min`) : null),
+      h("span", { class: "dot" }), h("div", {}, h("h3", {}, r.nome), (r.items || []).length ? [h("p", {}, `${totPezzi(r)} prodotti · ${r.zona_nome || "zona non indicata"}`), h("p", {}, (r.items || []).map((x) => x.nome).join(", "))] : [h("p", {}, h("b", { class: "tag-dom" }, "💬 Domanda")), h("p", { class: "dom-txt" }, r.note || "")], r.distanza_km != null ? h("p", { class: "geo-line" }, `📍 ${kmIt(r.distanza_km)} km · 🚗 ${r.tempo_auto_min} min · 🏍️ ${r.tempo_moto_min} min`) : null),
       h("div", { style: { display: "grid", justifyItems: "end", gap: "6px" } }, h("time", { datetime: r.created_at }, ago(r.created_at)), h("span", { class: "st " + r.stato }, STATI[r.stato]))))) : h("div", { class: "card" }, h("p", { class: "empty" }, filtro === "aperte" ? "Nessuna richiesta da gestire. Quando un cliente ne manda una, arriva qui con una notifica." : "Nessuna richiesta in questo elenco.")));
   if (openId) openRequest(openId);
 }
@@ -155,6 +155,7 @@ async function calcGeo(r, addr) {
   const { error } = await sb.from("gz_requests").update(patch).eq("id", r.id); if (error) return "Non salvato: riprova"; Object.assign(r, patch); return "";
 }
 function geoCard(r) {
+  if (!r.indirizzo && r.lat == null) return h("section", { class: "geo-card" }, h("h3", { class: "sec-t" }, "Consegna"), h("p", { class: "hint" }, "Il cliente non ha indicato un indirizzo di consegna."));
   const box = h("section", { class: "geo-card" });
   const draw = (msg) => {
     const head = h("h3", { class: "sec-t" }, "Consegna: distanza e tempi");
@@ -185,15 +186,16 @@ async function openRequest(id) {
   const TPL = [["Confermo", `Ciao ${first}, ho ricevuto la tua richiesta (${prodotti}). È tutto disponibile: ti confermo prezzo e orario a breve. Grazie! Alice, La Graziosa`],
     ["Giorno di consegna", `Ciao ${first}, passo a consegnarti ${prodotti} ${r.zona_nome ? "nel giro di " + r.zona_nome.toLowerCase() : ""} il giorno ___ verso le ___. Il totale è ___ €. Va bene per te?`],
     ["Manca qualcosa", `Ciao ${first}, grazie per la richiesta! In questo momento ___ non è disponibile. Posso portarti il resto e tenere da parte ___ appena c'è?`]];
+  if (!(r.items || []).length) TPL.splice(0, TPL.length, ["Rispondo", `Ciao ${first}, grazie per il messaggio! `], ["Ti richiamo", `Ciao ${first}, grazie per il messaggio: ti chiamo io ___ per parlarne. Alice, La Graziosa`], ["Visita in fattoria", `Ciao ${first}, certo! Puoi passare in fattoria il giorno ___ verso le ___. Ti aspetto! Alice, La Graziosa`]);
   const txt = h("textarea", { rows: 5, placeholder: "Scrivi la risposta al cliente…" });
   const risposto = async () => { if (["nuova", "vista", "richiamare"].includes(r.stato)) await sb.from("gz_requests").update({ stato: "risposta" }).eq("id", id); };
   const log = async (canale) => { if (!txt.value.trim()) return; await sb.from("gz_replies").insert({ request_id: id, author: me.user_id, author_name: me.display_name, canale, body: txt.value.trim() }); if (canale === "whatsapp" || canale === "email") await risposto(); };
   const consegna = h("input", { type: "date", value: r.consegna_il || "" });
   const panel = h("aside", { class: "panel", role: "dialog", "aria-modal": "true", "aria-label": "Richiesta di " + r.nome },
     h("div", { class: "panel-head" }, h("div", { style: { flex: 1 } }, h("h2", {}, r.nome), h("p", { class: "hint" }, new Date(r.created_at).toLocaleString("it-IT", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }))), h("span", { class: "st " + r.stato }, STATI[r.stato]), h("button", { class: "x", "aria-label": "Chiudi", onclick: close }, "×")),
-    h("section", {}, h("h3", { class: "sec-t" }, "Prodotti richiesti"), h("ul", { class: "items" }, (r.items || []).map((x) => h("li", {}, h("span", {}, x.nome, x.formato ? h("small", { class: "hint" }, " · " + x.formato) : null), h("b", {}, `${x.qty} ${x.unita || ""}`))))),
+    (r.items || []).length ? h("section", {}, h("h3", { class: "sec-t" }, "Prodotti richiesti"), h("ul", { class: "items" }, (r.items || []).map((x) => h("li", {}, h("span", {}, x.nome, x.formato ? h("small", { class: "hint" }, " · " + x.formato) : null), h("b", {}, `${x.qty} ${x.unita || ""}`))))) : h("section", {}, h("h3", { class: "sec-t" }, "💬 Domanda dal sito"), h("blockquote", { class: "dom-msg" }, r.note || "—")),
     h("dl", { class: "facts" }, h("dt", {}, "Zona"), h("dd", {}, r.zona_nome || "—"), 
-      r.quando ? [h("dt", {}, "Quando"), h("dd", {}, r.quando)] : null, h("dt", {}, "Telefono"), h("dd", {}, r.telefono ? h("a", { href: "tel:" + r.telefono }, r.telefono) : "—"), h("dt", {}, "E-mail"), h("dd", {}, r.email ? h("a", { href: "mailto:" + r.email }, r.email) : "—"), r.note ? [h("dt", {}, "Note"), h("dd", {}, r.note)] : null),
+      r.quando ? [h("dt", {}, "Quando"), h("dd", {}, r.quando)] : null, h("dt", {}, "Telefono"), h("dd", {}, r.telefono ? h("a", { href: "tel:" + r.telefono }, r.telefono) : "—"), h("dt", {}, "E-mail"), h("dd", {}, r.email ? h("a", { href: "mailto:" + r.email }, r.email) : "—"), r.note && (r.items || []).length ? [h("dt", {}, "Note"), h("dd", {}, r.note)] : null),
     geoCard(r),
     h("section", {}, h("h3", { class: "sec-t" }, "Stato"), h("div", { class: "seg" }, ["vista", "risposta", "richiamare", "completata", "annullata"].map((s) => h("button", { class: r.stato === s || (s === "vista" && r.stato === "nuova") ? "on" : "", onclick: () => setStato(s) }, STATI[s])))),
     h("section", {}, h("h3", { class: "sec-t" }, "Ordine"),

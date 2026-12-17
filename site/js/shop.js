@@ -93,11 +93,11 @@ const streetOf = (p) => p.street || (["street", "road"].includes(p.type) || p.os
 const nrm = (x) => String(x || "").toLowerCase().replace(/\s/g, "");
 async function photon(q, n = 8) {
   const c = cfg.centro ? `&lat=${cfg.centro.lat}&lon=${cfg.centro.lon}` : "";
-  const r = await fetch(`https://photon.komoot.io/api/?lang=it&limit=${n}${c}&q=${encodeURIComponent(q)}`); if (!r.ok) throw new Error("mappa");
+  const r = await fetch(`https://photon.komoot.io/api/?lang=default&limit=${n}${c}&q=${encodeURIComponent(q)}`); if (!r.ok) throw new Error("mappa");
   const d = await r.json(); return (d.features || []).filter((f) => f.properties?.countrycode === "IT").map((f) => ({ lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0], p: f.properties }));
 }
 async function photonReverse(lat, lon) {
-  try { const r = await fetch(`https://photon.komoot.io/reverse?lang=it&lat=${lat}&lon=${lon}&limit=1`); const d = await r.json(); return d.features?.[0]?.properties || null; } catch (e) { return null; }
+  try { const r = await fetch(`https://photon.komoot.io/reverse?lang=default&lat=${lat}&lon=${lon}&limit=1`); const d = await r.json(); return d.features?.[0]?.properties || null; } catch (e) { return null; }
 }
 // la mappa per scegliere il punto (Leaflet ospitato sul sito, mappa di OpenStreetMap)
 let leafletP = null;
@@ -163,7 +163,7 @@ function makeAddr(st, opts = {}) {
     if (!via || !city) { status(); showMap(STREET); return null; }
     if (!civ) { needCiv(true); status("bad", "Ora scrivi il numero civico ↑"); showMap(STREET); return null; }
     needCiv(false); status("", "Cerco l’indirizzo sulla mappa…"); let g = null;
-    if (!/^snc$/i.test(civ)) { try { const r = await photon(`${via} ${civ}, ${(st.cap || "").trim()} ${city}`, 6); const hit = r.find((x) => x.p.housenumber && nrm(x.p.housenumber) === nrm(civ) && nrm(cityOf(x.p)) === nrm(city)) || r.find((x) => x.p.housenumber && nrm(x.p.housenumber) === nrm(civ) && nrm(streetOf(x.p)) === nrm(via)); if (hit) g = { lat: hit.lat, lon: hit.lon, precise: true }; } catch (e) {} }
+    if (!/^snc$/i.test(civ)) { try { const r = await photon(`${via} ${civ}, ${(st.cap || "").trim()} ${city}`, 6); const hit = r.find((x) => x.p.housenumber && nrm(x.p.housenumber) === nrm(civ) && nrm(cityOf(x.p)) === nrm(city)); if (hit) g = { lat: hit.lat, lon: hit.lon, precise: true }; } catch (e) {} }
     if (!g && STREET) g = { ...STREET, precise: false };
     if (!g) { try { const r = await photon(`${via}, ${city}`, 1); if (r[0]) g = { lat: r[0].lat, lon: r[0].lon, precise: false }; } catch (e) {} }
     if (!g) { status("bad", "Non trovo la via: controlla via e paese, oppure scegli il punto sulla mappa."); showMap(null); return null; }
@@ -173,7 +173,7 @@ function makeAddr(st, opts = {}) {
   const mapBtn = h("button", { type: "button", class: "addr-mapbtn", onclick: async () => {
     const p = await pickOnMap(GEO || STREET); if (!p) return; status("", "Leggo l’indirizzo del punto scelto…");
     const r = await photonReverse(p.lat, p.lon);
-    if (r) { st.via = streetOf(r) || r.name || st.via || ""; st.citta = cityOf(r) || st.citta || ""; st.cap = r.postcode || st.cap || ""; if (r.housenumber) st.civico = r.housenumber; fill(); }
+    if (r) { st.via = streetOf(r) || st.via || ""; st.citta = cityOf(r) || st.citta || ""; st.cap = r.postcode || st.cap || ""; if (r.housenumber) st.civico = r.housenumber; fill(); }
     step2.classList.add("on"); GEO = { lat: p.lat, lon: p.lon, precise: true, picked: true, label: full() }; st.pick = { lat: p.lat, lon: p.lon, via: st.via, citta: st.citta }; opts.save && opts.save(); showMap(GEO);
     if (!(st.civico || "").trim()) { needCiv(true); status("good", "✓ Punto scelto sulla mappa. Scrivi il numero civico (o SNC) ↑"); setTimeout(() => civIn.focus(), 80); }
     else { needCiv(false); status("good", `✓ Punto scelto sulla mappa: ${full()}`); }

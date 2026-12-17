@@ -82,15 +82,70 @@ function openProduct(p) {
 }
 
 // ---------- la richiesta ----------
-const form = { nome: "", telefono: "", email: "", zona: "", indirizzo: "", quando: "", note: "", privacy: false };
+const form = { nome: "", telefono: "", email: "", zona: "", via: "", civico: "", cap: "", citta: "", campanello: "", quando: "", note: "", privacy: false };
 try { Object.assign(form, JSON.parse(localStorage.getItem(KEY + "-dati") || "{}")); } catch (e) {}
 const saveForm = () => { try { localStorage.setItem(KEY + "-dati", JSON.stringify(form)); } catch (e) {} };
+delete form.indirizzo;
+
+// ---------- indirizzo di consegna: via con suggerimenti, poi il numero civico a parte ----------
+let GEO = null, STREET = null, tCiv = null;
+const fullAddr = () => [[form.via, form.civico].map((x) => x.trim()).filter(Boolean).join(" "), [form.cap, form.citta].map((x) => x.trim()).filter(Boolean).join(" ")].filter(Boolean).join(", ");
+const indirizzoCompleto = () => fullAddr() + (form.campanello.trim() ? ` (${form.campanello.trim()})` : "");
+const cityOf = (p) => p.city || p.town || p.village || p.municipality || (["city", "town", "village"].includes(p.type) ? p.name : "") || "";
+const streetOf = (p) => p.street || (["street", "road"].includes(p.type) || p.osm_key === "highway" ? p.name : "") || "";
+async function photon(q, n = 8) {
+  const c = cfg.centro ? `&lat=${cfg.centro.lat}&lon=${cfg.centro.lon}` : "";
+  const r = await fetch(`https://photon.komoot.io/api/?lang=it&limit=${n}${c}&q=${encodeURIComponent(q)}`); if (!r.ok) throw new Error("mappa");
+  const d = await r.json(); return (d.features || []).filter((f) => f.properties?.countrycode === "IT").map((f) => ({ lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0], p: f.properties }));
+}
+function addrStatus(kind, msg) { const el = document.getElementById("addr-ok"); if (el) { el.className = "addr-ok " + (kind || ""); el.textContent = msg || ""; } }
+function addrMap(g) { const m = document.getElementById("addr-map"); if (!m) return; if (!g) { m.hidden = true; m.replaceChildren(); return; }
+  const d = 0.004, bb = [g.lon - d, g.lat - d * 0.7, g.lon + d, g.lat + d * 0.7].join(",");
+  m.replaceChildren(h("iframe", { title: "Dove consegno", loading: "lazy", src: `https://www.openstreetmap.org/export/embed.html?bbox=${bb}&layer=mapnik&marker=${g.lat},${g.lon}` })); m.hidden = false; }
+function needCiv(on) { document.getElementById("step-civ")?.classList.toggle("need", on); }
+async function locate() {
+  clearTimeout(tCiv); GEO = null; const via = form.via.trim(), civ = form.civico.trim(), city = form.citta.trim();
+  if (!via || !city) { addrStatus("", ""); addrMap(STREET); return null; }
+  if (!civ) { needCiv(true); addrStatus("bad", "Ora scrivi il numero civico ↑"); addrMap(STREET); return null; }
+  needCiv(false); addrStatus("", "Cerco l’indirizzo sulla mappa…");
+  const n = (x) => String(x || "").toLowerCase().replace(/\s/g, ""); let g = null;
+  try { const r = await photon(`${via} ${civ}, ${form.cap.trim()} ${city}`, 6); const hit = r.find((x) => x.p.housenumber && n(x.p.housenumber) === n(civ) && n(cityOf(x.p)) === n(city)) || r.find((x) => x.p.housenumber && n(x.p.housenumber) === n(civ) && n(streetOf(x.p)) === n(via)); if (hit) g = { lat: hit.lat, lon: hit.lon, precise: true }; } catch (e) {}
+  if (!g && STREET) g = { ...STREET, precise: false };
+  if (!g) { try { const r = await photon(`${via}, ${city}`, 1); if (r[0]) g = { lat: r[0].lat, lon: r[0].lon, precise: false }; } catch (e) {} }
+  if (!g) { addrStatus("bad", "Non trovo la via sulla mappa: controlla via e paese."); addrMap(null); return null; }
+  GEO = { ...g, label: fullAddr() }; addrMap(GEO);
+  addrStatus("good", g.precise ? `✓ Trovato: ${GEO.label}` : `✓ Via trovata (${GEO.label}): consegno al civico che hai scritto.`); return GEO;
+}
+function addrBlock() {
+  const list = h("ul", { class: "addr-list", role: "listbox", hidden: true }); let t = null, items = [], sel = -1;
+  const draw = () => { list.replaceChildren(...items.map((g, i) => h("li", {}, h("button", { type: "button", class: i === sel ? "on" : "", onpointerdown: (e) => { e.preventDefault(); pick(g); } }, g.street, h("small", {}, [g.cap, g.city, g.prov && g.prov !== g.city ? "prov. " + g.prov : ""].filter(Boolean).join(" · ")))))); list.hidden = !items.length; };
+  const field = (k, label, attrs = {}) => h("label", { class: "field" + (attrs.cls ? " " + attrs.cls : "") }, h("span", {}, label), h("input", { id: "a-" + k, value: form[k], autocomplete: attrs.ac || "off", inputmode: attrs.im || null, maxlength: attrs.max || 120, placeholder: attrs.ph || "", oninput: (e) => { form[k] = e.target.value; saveForm(); attrs.on && attrs.on(e); } }));
+  const via = field("via", "Via o piazza *", { ph: "Inizia a scrivere, poi scegli", ac: "off", on: (e) => { STREET = null; GEO = null; addrStatus("", ""); addrMap(null); clearTimeout(t); const q = e.target.value.trim(); if (q.length < 3) { items = []; return draw(); }
+    t = setTimeout(async () => { try { const r = await photon(q, 10), seen = new Set(); items = r.map((x) => ({ street: streetOf(x.p), city: cityOf(x.p), cap: x.p.postcode || "", prov: (x.p.county || "").replace(/^Provincia di /i, ""), lat: x.lat, lon: x.lon })).filter((x) => x.street && x.city).filter((x) => { const k = (x.street + "|" + x.city).toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 6); sel = -1; draw(); } catch (x) { items = []; draw(); } }, 300); } });
+  const viaIn = via.querySelector("input");
+  viaIn.addEventListener("keydown", (e) => { if (!items.length) return; if (e.key === "ArrowDown") { sel = (sel + 1) % items.length; draw(); e.preventDefault(); } else if (e.key === "ArrowUp") { sel = (sel - 1 + items.length) % items.length; draw(); e.preventDefault(); } else if (e.key === "Enter" && sel >= 0) { e.preventDefault(); pick(items[sel]); } else if (e.key === "Escape") { items = []; draw(); } });
+  viaIn.addEventListener("blur", () => setTimeout(() => { items = []; draw(); }, 180));
+  const cap = field("cap", "CAP", { im: "numeric", max: 5, ac: "postal-code", on: () => { GEO = null; } });
+  const citta = field("citta", "Paese o città *", { ac: "address-level2", on: () => { GEO = null; } });
+  [cap, citta].forEach((f) => f.querySelector("input").addEventListener("change", locate));
+  const civ = field("civico", "Numero civico *", { cls: "civ", max: 12, ph: "Es. 12/A", on: () => { GEO = null; clearTimeout(tCiv); tCiv = setTimeout(locate, 600); } });
+  const camp = field("campanello", "Scala, interno, citofono (facoltativo)", { max: 120 });
+  function pick(g) { form.via = g.street; form.citta = g.city; form.cap = g.cap; saveForm(); viaIn.value = g.street; citta.querySelector("input").value = g.city; cap.querySelector("input").value = g.cap;
+    STREET = { lat: g.lat, lon: g.lon }; items = []; draw(); addrMap(STREET); document.getElementById("step-civ").classList.add("on");
+    if (form.civico.trim()) locate(); else { needCiv(true); addrStatus("bad", "Ora scrivi il numero civico ↑"); setTimeout(() => { const c = document.getElementById("a-civico"); c.focus(); c.scrollIntoView({ behavior: "smooth", block: "center" }); }, 80); } }
+  const box = h("fieldset", { class: "addr-box" }, h("legend", {}, "Indirizzo di consegna *"),
+    h("div", { class: "addr-step" }, h("b", { class: "addr-n" }, "1"), h("div", {}, h("p", { class: "addr-lbl" }, "Scrivi la via e scegli il suggerimento"), h("div", { class: "addr-ac" }, via, list), h("div", { class: "two addr-cc" }, cap, citta))),
+    h("div", { class: "addr-step" + (form.via ? " on" : ""), id: "step-civ" }, h("b", { class: "addr-n" }, "2"), h("div", {}, h("p", { class: "addr-lbl" }, "Scrivi il numero civico"), civ, camp)),
+    h("p", { class: "addr-ok", id: "addr-ok", "aria-live": "polite" }), h("div", { class: "addr-map", id: "addr-map", hidden: true }));
+  setTimeout(() => { if (GEO && GEO.label === fullAddr()) { addrMap(GEO); addrStatus("good", `✓ Trovato: ${GEO.label}`); } else if (form.via && form.civico && form.citta) locate(); else if (STREET) addrMap(STREET); }, 0);
+  return box;
+}
 function closeDrawer() { $("#drawer").hidden = true; $("#veil").hidden = true; document.body.classList.remove("lock"); }
 function openDrawer() { drawDrawer(); $("#drawer").hidden = false; $("#veil").hidden = false; document.body.classList.add("lock"); $(".x", $("#drawer")).focus(); }
 function reqText() {
   const z = cfg.zone.find((x) => x.id === form.zona);
   return [`Ciao! Vorrei fare una richiesta a ${cfg.nome}:`, ...Object.entries(req).map(([k, q]) => `• ${q} ${un(byId[k], q)} di ${byId[k].nome} (${byId[k].formato})`), "",
-    z ? `Zona: ${z.nome} (${z.distanza}), giro: ${z.giorno}` : null, `Indirizzo: ${form.indirizzo}`, form.quando ? `Quando mi trovi: ${form.quando}` : null, "",
+    z ? `Zona: ${z.nome} (${z.distanza}), giro: ${z.giorno}` : null, `Indirizzo: ${indirizzoCompleto()}`, form.quando ? `Quando mi trovi: ${form.quando}` : null, "",
     `Nome: ${form.nome}`, form.telefono ? `Telefono: ${form.telefono}` : null, form.note ? `Note: ${form.note}` : null].filter((x) => x !== null).join("\n");
 }
 function drawDrawer() {
@@ -98,16 +153,24 @@ function drawDrawer() {
   const head = h("header", {}, h("h2", {}, "La tua richiesta"), h("button", { class: "x", type: "button", "aria-label": "Chiudi", onclick: closeDrawer }, "×"));
   if (!items.length) return d.replaceChildren(head, h("div", { class: "empty" }, h("p", {}, "Non hai ancora scelto niente."), h("p", { class: "hand" }, "Guarda cosa c’è in questo mese e aggiungi quello che ti interessa."), h("button", { class: "btn btn-ink", type: "button", onclick: () => { closeDrawer(); location.hash = "#stagione"; } }, "Vedi i prodotti di stagione")));
   const inp = (k, ph, tag = "input", type = "text", ac) => h(tag, { value: form[k], placeholder: ph, type: tag === "input" ? type : null, autocomplete: ac || null, rows: tag === "textarea" ? 2 : null, oninput: (e) => { form[k] = e.target.value; saveForm(); } }, tag === "textarea" ? form[k] : null);
-  const check = () => { if (!form.zona) return "Scegli la tua zona di consegna"; if (form.indirizzo.trim().length < 6) return "Scrivi l’indirizzo dove consegnare"; if (form.nome.trim().length < 2) return "Scrivi il tuo nome";
+  const focus = (id) => { const el = document.getElementById(id); if (el) { el.focus(); el.scrollIntoView({ behavior: "smooth", block: "center" }); } };
+  const check = async () => { if (!form.zona) return "Scegli la tua zona di consegna";
+    if (form.via.trim().length < 3) { focus("a-via"); return "Scrivi la via di consegna e scegli il suggerimento"; }
+    if (!form.civico.trim()) { needCiv(true); focus("a-civico"); return "Scrivi il numero civico"; }
+    if (form.citta.trim().length < 2) { focus("a-citta"); return "Scrivi il paese o la città"; }
+    if (!GEO || GEO.label !== fullAddr()) await locate();
+    if (!GEO) { focus("a-via"); return "Non trovo l’indirizzo sulla mappa: controlla via, civico e paese"; }
+    if (form.nome.trim().length < 2) return "Scrivi il tuo nome";
     if (!form.telefono.trim() && !form.email.trim()) return "Lascia un telefono o un’e-mail per la risposta"; if (!form.privacy) return "Serve il consenso per usare i tuoi dati per la consegna"; return ""; };
-  const sendWa = () => { const e = check(); if (e) return toast(e); window.open(`https://wa.me/${String(cfg.whatsapp).replace(/\D/g, "")}?text=${encodeURIComponent(reqText())}`, "_blank", "noopener"); };
+  const sendWa = async () => { const e = await check(); if (e) return toast(e); window.open(`https://wa.me/${String(cfg.whatsapp).replace(/\D/g, "")}?text=${encodeURIComponent(reqText())}`, "_blank", "noopener"); };
   const sendApp = async (ev) => {
-    const e = check(); if (e) return toast(e);
-    const btn = ev.currentTarget; btn.disabled = true; btn.textContent = "Invio in corso…";
+    const btn = ev.currentTarget; btn.disabled = true; btn.textContent = "Controllo l’indirizzo…";
+    const e = await check(); if (e) { btn.disabled = false; btn.textContent = "Invia la richiesta"; return toast(e); }
+    btn.textContent = "Invio in corso…";
     const z = cfg.zone.find((x) => x.id === form.zona);
     try {
       const r = await fetch(`${cfg.supabase.url}/functions/v1/gz-api`, { method: "POST", headers: { "Content-Type": "application/json", apikey: cfg.supabase.key, Authorization: `Bearer ${cfg.supabase.key}` },
-        body: JSON.stringify({ action: "request", nome: form.nome, telefono: form.telefono, email: form.email, zona_id: form.zona, zona_nome: z ? `${z.nome} (${z.distanza})` : "", indirizzo: form.indirizzo, quando: form.quando, note: form.note, privacy: form.privacy, sito: hp.value,
+        body: JSON.stringify({ action: "request", nome: form.nome, telefono: form.telefono, email: form.email, zona_id: form.zona, zona_nome: z ? `${z.nome} (${z.distanza})` : "", indirizzo: indirizzoCompleto(), lat: GEO.lat, lon: GEO.lon, indirizzo_norm: (GEO.precise ? "civico trovato: " : "posizione della via: ") + GEO.label, quando: form.quando, note: form.note, privacy: form.privacy, sito: hp.value,
           items: Object.entries(req).map(([k, q]) => ({ id: k, nome: byId[k].nome, formato: byId[k].formato, unita: un(byId[k], q), qty: q })) }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok || !j.ok) throw new Error(j.error === "TROPPE_RICHIESTE" ? "Hai già mandato diverse richieste: riprova tra qualche minuto." : "Non sono riuscita a ricevere la richiesta. Riprova, oppure scrivimi.");
@@ -123,7 +186,7 @@ function drawDrawer() {
           h("div", { class: "row" }, h("div", { class: "qty" }, h("button", { type: "button", "aria-label": `Togli una unità di ${p.nome}`, onclick: () => { setQty(k, q - 1, true); drawDrawer(); } }, "−"), h("output", {}, q), h("button", { type: "button", "aria-label": `Aggiungi una unità di ${p.nome}`, onclick: () => { setQty(k, q + 1, true); drawDrawer(); } }, "+")), h("small", {}, un(p, q))))); })),
       h("fieldset", {}, h("legend", {}, "La tua zona"),
         cfg.zone.map((z) => h("label", { class: "opt" }, h("input", { type: "radio", name: "zona", checked: form.zona === z.id, onchange: () => { form.zona = z.id; saveForm(); } }), h("span", {}, h("b", {}, z.nome), h("small", {}, z.distanza), h("i", {}, `passo ${z.giorno}`))))),
-      h("label", { class: "field" }, h("span", {}, "Indirizzo di consegna"), inp("indirizzo", "Via, numero e paese", "textarea", null, "street-address")),
+      addrBlock(),
       h("label", { class: "field" }, h("span", {}, "Quando ti trovo (facoltativo)"), inp("quando", "Es. dopo le 17, oppure il sabato mattina")),
       h("label", { class: "field" }, h("span", {}, "Nome"), inp("nome", "Nome e cognome", "input", "text", "name")),
       h("div", { class: "two" }, h("label", { class: "field" }, h("span", {}, "Telefono"), inp("telefono", "Per avvisarti", "input", "tel", "tel")), h("label", { class: "field" }, h("span", {}, "E-mail (facoltativa)"), inp("email", "Per la conferma", "input", "email", "email"))),

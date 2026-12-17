@@ -41,15 +41,27 @@ const clean = (v: unknown, n = 300) => String(v ?? "").replace(/[\u0000-\u0008\u
 const fmt = (iso: string) => new Date(iso).toLocaleString("it-IT", { timeZone: "Europe/Rome", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const before = (m: number) => m === 0 ? "adesso" : m < 60 ? `tra ${m} min` : m < 1440 ? `tra ${Math.round(m / 60)} h` : m === 1440 ? "domani" : `tra ${Math.round(m / 1440)} giorni`;
 
+// distanza e tempi dalla fattoria (OSRM, strade di OpenStreetMap). Auto: traffico e parcheggio; moto: più agile.
+async function routeFromFarm(lat: number, lon: number) {
+  const { data } = await admin.from("gz_settings").select("value").eq("name", "fattoria").maybeSingle();
+  const f = data?.value as { lat?: number; lon?: number } | undefined; if (!f?.lat || !f?.lon) return null;
+  try {
+    const c = new AbortController(), t = setTimeout(() => c.abort(), 7000);
+    const r = await fetch(`https://router.project-osrm.org/route/v1/driving/${f.lon},${f.lat};${lon},${lat}?overview=false`, { signal: c.signal }); clearTimeout(t);
+    if (!r.ok) return null; const j = await r.json(); const x = j.routes?.[0]; if (!x) return null; const min = x.duration / 60;
+    return { distanza_km: Math.round(x.distance / 100) / 10, tempo_auto_min: Math.max(1, Math.round(min * 1.1 + 2)), tempo_moto_min: Math.max(1, Math.round(min * 1.0 + 1)) };
+  } catch (_) { return null; }
+}
+const viaggio = (q: Record<string, any>) => q.distanza_km != null ? `${String(q.distanza_km).replace(".", ",")} km · auto ${q.tempo_auto_min} min · moto ${q.tempo_moto_min} min` : "";
 function requestText(q: Record<string, any>) {
   const items = (q.items || []).map((i: any) => `• ${i.qty} × ${i.nome}${i.formato ? " (" + i.formato + ")" : ""}`).join("\n");
-  return `Nuova richiesta dal sito\n\n${items}\n\nZona: ${q.zona_nome || "-"}\nIndirizzo: ${q.indirizzo}\n${q.quando ? "Quando: " + q.quando + "\n" : ""}\nNome: ${q.nome}\nTelefono: ${q.telefono || "-"}\nE-mail: ${q.email || "-"}\n${q.note ? "Note: " + q.note + "\n" : ""}\nApri l'app per rispondere.`;
+  return `Nuova richiesta dal sito\n\n${items}\n\nZona: ${q.zona_nome || "-"}\nIndirizzo: ${q.indirizzo}\n${q.distanza_km != null ? "Distanza: " + viaggio(q) + "\n" : ""}${q.quando ? "Quando: " + q.quando + "\n" : ""}\nNome: ${q.nome}\nTelefono: ${q.telefono || "-"}\nE-mail: ${q.email || "-"}\n${q.note ? "Note: " + q.note + "\n" : ""}\nApri l'app per rispondere.`;
 }
 async function notifyRequest(id: string) {
   const { data: q } = await admin.from("gz_requests").update({ notified_at: new Date().toISOString() }).eq("id", id).is("notified_at", null).select("*").maybeSingle();
   if (!q) return 0;
   const n = (q.items || []).reduce((a: number, i: any) => a + (i.qty || 0), 0);
-  const sent = await push(await allSubs(), { title: `🧺 Nuova richiesta da ${q.nome}`, body: `${n} prodott${n === 1 ? "o" : "i"} · ${q.zona_nome || "zona da definire"}`, url: `${ADMIN_URL}#richieste/${q.id}`, tag: "req-" + q.id });
+  const sent = await push(await allSubs(), { title: `🧺 Nuova richiesta da ${q.nome}`, body: `${n} prodott${n === 1 ? "o" : "i"} · ${q.distanza_km != null ? viaggio(q) : q.zona_nome || "zona da definire"}`, url: `${ADMIN_URL}#richieste/${q.id}`, tag: "req-" + q.id });
   const to = ((await secret("notify_emails")) || "").split(",").map((s) => s.trim()).filter(Boolean);
   await mail(to, `Nuova richiesta da ${q.nome}`, requestText(q), q.email || undefined);
   return sent;
@@ -86,11 +98,16 @@ Deno.serve(async (req) => {
       const items = (Array.isArray(body.items) ? body.items : []).slice(0, 30).map((i: any) => ({ id: clean(i.id, 60), nome: clean(i.nome, 80), formato: clean(i.formato, 80), unita: clean(i.unita, 30), qty: Math.max(1, Math.min(50, Number(i.qty) || 1)) })).filter((i: any) => i.nome);
       const q = { nome: clean(body.nome, 80), telefono: clean(body.telefono, 40), email: clean(body.email, 120).toLowerCase(), zona_id: clean(body.zona_id, 40), zona_nome: clean(body.zona_nome, 120), indirizzo: clean(body.indirizzo, 300), quando: clean(body.quando, 200), note: clean(body.note, 1000), items, privacy_ok: !!body.privacy };
       if (!items.length || q.nome.length < 2 || q.indirizzo.length < 5 || !q.privacy_ok) return json({ error: "DATI_MANCANTI" }, 400);
+      const lat = Number(body.lat), lon = Number(body.lon), geo: Record<string, unknown> = {};
+      if (body.lat != null && body.lon != null && Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180) {
+        Object.assign(geo, { lat, lon, indirizzo_norm: clean(body.indirizzo_norm, 300) || null, geo_status: "ok" });
+        const rt = await routeFromFarm(lat, lon); if (rt) Object.assign(geo, rt); else geo.geo_status = "senza_percorso";
+      }
       if (q.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(q.email)) q.email = "";
       const ip = req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "";
       const ipHash = ip ? Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ip + "graziosa")))).slice(0, 12).map((b) => b.toString(16).padStart(2, "0")).join("") : null;
       if (ipHash) { const { count } = await admin.from("gz_requests").select("id", { count: "exact", head: true }).eq("ip_hash", ipHash).gte("created_at", new Date(Date.now() - 15 * 60e3).toISOString()); if ((count || 0) >= 5) return json({ error: "TROPPE_RICHIESTE" }, 429); }
-      const { data, error } = await admin.from("gz_requests").insert({ ...q, ip_hash: ipHash }).select("id").single();
+      const { data, error } = await admin.from("gz_requests").insert({ ...q, ...geo, ip_hash: ipHash }).select("id").single();
       if (error) throw error;
       await notifyRequest(data.id);
       if (q.email) await mail([q.email], "Abbiamo ricevuto la tua richiesta — La Graziosa", `Ciao ${q.nome},\n\nla tua richiesta è arrivata. Ti rispondo al più presto con disponibilità, prezzo e giorno della consegna.\n\n${items.map((i: any) => `• ${i.qty} × ${i.nome}`).join("\n")}\n\nA presto,\nLa Graziosa`);

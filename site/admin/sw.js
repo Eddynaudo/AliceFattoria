@@ -1,6 +1,6 @@
 // La Graziosa — app di gestione: notifiche push e apertura veloce
-const CACHE = "gz-admin-v17";
-const SHELL = ["/admin/", "/admin/admin.css", "/admin/admin.js", "/admin/config.js", "/admin/vendor/supabase-2.45.4.js", "/admin/icon-192.png"];
+const CACHE = "gz-admin-v18";
+const SHELL = ["/admin/", "/admin/admin.css", "/admin/admin.js", "/admin/config.js", "/admin/vendor/supabase-2.45.4.js", "/admin/icon-192.png", "/img/logo.webp"];
 self.addEventListener("install", (e) => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).catch(() => {})); });
 self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x !== CACHE).map((x) => caches.delete(x)))).then(() => self.clients.claim())));
 // rete prima, copia locale se si è senza campo

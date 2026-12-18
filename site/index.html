@@ -7,7 +7,11 @@
 <meta name="theme-color" content="#1F2624">
 <title>La Graziosa · Azienda agricola</title>
 <meta name="description" content="Formaggi di capra, uova, frutta, verdura, zafferano e funghi di stagione. Scegli cosa vuoi e dimmi dove: porto io i prodotti ovunque, soprattutto nel Nord Italia.">
+<link rel="icon" href="/icons/favicon-48.png" type="image/png" sizes="48x48">
+<link rel="icon" href="/icons/favicon-32.png" type="image/png" sizes="32x32">
 <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="preload" href="/img/logo.webp" as="image">
 <link rel="preload" href="/fonts/alegreya.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/alegreya-sans-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/delius.woff2" as="font" type="font/woff2" crossorigin>
@@ -18,13 +22,7 @@
   <defs>
     <!-- tratto a mano: rende tremolanti le linee disegnate -->
     <filter id="matita"><feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="2" seed="4"/><feDisplacementMap in="SourceGraphic" scale="3"/></filter>
-    <symbol id="logo" viewBox="0 0 792 792">
-      <circle cx="396" cy="396" r="392" fill="#070808"/>
-      <path id="lg-top" d="M 96 410 A 300 300 0 0 1 696 410" fill="none"/><path id="lg-bot" d="M 59 330 A 345 345 0 1 0 733 330" fill="none"/>
-      <text class="lg-t" font-size="104"><textPath href="#lg-top" startOffset="50%" text-anchor="middle">La Graziosa</textPath></text>
-      <text class="lg-t" font-size="100" letter-spacing="6"><textPath href="#lg-bot" startOffset="50%" text-anchor="middle">azienda agricola</textPath></text>
-      <use href="#capra"/>
-    </symbol>
+    <symbol id="logo" viewBox="0 0 792 792"><image href="/img/logo.webp" x="0" y="0" width="792" height="792"/></symbol>
     <symbol id="capra-sym" viewBox="0 0 792 792"><use href="#capra"/></symbol>
     <g id="capra" transform="translate(388 378) scale(1.22) translate(-392 -405)">
       <g fill="none" stroke="#7CCFCB" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">

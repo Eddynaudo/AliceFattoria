@@ -691,6 +691,14 @@ async function editProdotto(p, sezione, lista) {
   const rich = sw(p.richiedibile !== false, "Si può aggiungere alle richieste", "Il cliente lo trova tra i prodotti da chiedere");
   const err = h("p", { class: "err", role: "alert" }), save = h("button", { class: "btn pri", type: "submit" }, nuovo ? "Pubblica" : "Salva e pubblica");
   const chiudi = () => { closeLayer(); route(); };
+  // Per un elemento già pubblicato, «Visibile» e «Disponibile» valgono subito
+  if (!nuovo) for (const [k, s, on, off] of [["visibile", vis, "Ora è visibile sul sito", "Nascosto dal sito"], ["disponibile", disp, "Di nuovo disponibile", "Ora è «Al momento non disponibile»"]]) {
+    s.i.onchange = async () => { const v = s.i.checked; s.i.disabled = true; err.textContent = "";
+      const { error } = await sb.from("gz_products").update({ [k]: v }).eq("id", p.id);
+      if (error) { s.i.checked = !v; err.textContent = "Non riuscito: " + error.message; logErr(k + " prodotto", error.message); } else { p[k] = v; toast(v ? on : off); }
+      s.i.disabled = false; };
+    s.el.querySelector("small").textContent += " · Vale subito.";
+  }
   const form = h("form", { class: "panel", role: "dialog", "aria-modal": "true", "aria-label": nuovo ? "Nuovo" : p.nome, onsubmit: async (ev) => {
     ev.preventDefault(); err.textContent = "";
     const row = { sezione, nome: f.nome.value.trim(), breve: f.breve.value.trim() || null, storia: f.storia.value.trim() || null, visibile: vis.i.checked, disponibile: alleva ? true : disp.i.checked, richiedibile: alleva ? false : fattoria ? true : rich.i.checked };
@@ -759,7 +767,16 @@ function editAlbum(a) {
 }
 async function sitoSezione(body, sez, items, val, openId) {
   const merc = sez === "mercato", collab = sez === "collaborazioni";
-  const vis = h("input", { type: "checkbox", checked: !!val.visibile });
+  const vis = h("input", { type: "checkbox", checked: !!val.visibile, onchange: async () => {
+    // Il pulsante di visualizzazione pubblica subito, senza «Salva»
+    err.textContent = ""; const on = vis.checked;
+    if (merc && on && !(val.nome || "").trim()) { vis.checked = false; return (err.textContent = "Prima scrivi il nome del mercato e premi «Salva e pubblica», poi accendi la sezione."); }
+    vis.disabled = true;
+    try { const { data: cur } = await sb.from("gz_site").select("value").eq("name", sez).maybeSingle();
+      const nv = { ...(cur?.value || val), visibile: on }; const { error } = await sb.from("gz_site").upsert({ name: sez, value: nv }); if (error) throw error;
+      val.visibile = on; toast(on ? "Ora è visibile sul sito" : "Nascosta dal sito"); }
+    catch (x) { vis.checked = !on; err.textContent = "Non riuscito: " + (x.message || "riprova"); logErr("visibilità " + sez, x.message); }
+    vis.disabled = false; } });
   const f = merc ? { nome: h("input", { value: val.nome || "", maxLength: 80, placeholder: "Es. Mercato contadino di Novi Ligure" }), data: h("input", { type: "date", value: val.data || "" }), orario: h("input", { value: val.orario || "", maxLength: 40, placeholder: "Es. dalle 8 alle 13" }), indirizzo: h("input", { id: "merc-addr", value: val.indirizzo || "", maxLength: 160, placeholder: "Piazza, via, paese" }), intro: h("textarea", { rows: 3, maxLength: 600 }, val.intro || "") }
     : { titolo: h("input", { value: val.titolo || (collab ? "Collaborazioni e interviste" : "Allevamento"), maxLength: 60 }), intro: h("textarea", { rows: 3, maxLength: 800 }, val.intro || "") };
   const logo = merc ? fotoPicker(val.logo, "Logo del mercato") : null;
@@ -778,7 +795,7 @@ async function sitoSezione(body, sez, items, val, openId) {
     catch (x) { err.textContent = x.message || "Non salvato"; save.disabled = false; }
   } },
     h("h2", {}, merc ? "Il mercato" : collab ? "La pagina Collaborazioni e interviste" : "La pagina Allevamento"),
-    h("label", { class: "sw big" }, vis, h("span", { class: "sw-ui", "aria-hidden": "true" }), h("span", {}, h("b", {}, merc ? "Mostra la sezione Mercato nella home" : collab ? "Mostra il tasto «Collaborazioni» sul sito" : "Mostra il tasto «L’allevamento» sul sito"), h("small", {}, merc ? "Compare tra «Chi sono» e «Scrivimi»." : collab ? "Compare in alto a destra, tra i pulsanti, e apre la pagina con collaborazioni e interviste." : "Compare accanto a «Prodotti» e apre la pagina con le foto."))),
+    h("label", { class: "sw big" }, vis, h("span", { class: "sw-ui", "aria-hidden": "true" }), h("span", {}, h("b", {}, merc ? "Mostra la sezione Mercato nella home" : collab ? "Mostra il tasto «Collaborazioni» sul sito" : "Mostra il tasto «L’allevamento» sul sito"), h("small", {}, (merc ? "Compare tra «Chi sono» e «Scrivimi»." : collab ? "Compare in alto a destra, tra i pulsanti, e apre la pagina con collaborazioni e interviste." : "Compare accanto a «Prodotti» e apre la pagina con le foto.") + " Vale subito, senza premere «Salva»."))),
     merc ? [logo.el, h("label", { class: "field" }, h("span", {}, "Nome del mercato"), f.nome), h("div", { class: "two" }, h("label", { class: "field" }, h("span", {}, "Data"), f.data), h("label", { class: "field" }, h("span", {}, "Orario"), f.orario)),
       h("div", { class: "field" }, h("label", { for: "merc-addr" }, "Indirizzo"), autoAddr(f.indirizzo))] : h("label", { class: "field" }, h("span", {}, "Titolo della pagina"), f.titolo),
     h("label", { class: "field" }, h("span", {}, merc ? "Due righe per i clienti (facoltative)" : "Introduzione (facoltativa)"), f.intro), err, h("div", { class: "btns" }, save));

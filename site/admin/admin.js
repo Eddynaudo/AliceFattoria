@@ -754,7 +754,7 @@ async function sitoSezione(body, sez, items, val, openId) {
     const nv = { ...val, visibile: vis.checked, intro: f.intro.value.trim() };
     if (merc) Object.assign(nv, { nome: f.nome.value.trim(), data: f.data.value, orario: f.orario.value.trim(), indirizzo: f.indirizzo.value.trim() }); else nv.titolo = f.titolo.value.trim() || "Allevamento";
     if (merc && nv.visibile && !nv.nome) return (err.textContent = "Scrivi il nome del mercato prima di mostrarlo sul sito.");
-    const righe = [nv.visibile !== !!val.visibile ? (nv.visibile ? (merc ? "La sezione Mercato compare nella home" : "Il tasto «L’allevamento» compare accanto a «In stagione»") : "La sezione viene nascosta dal sito") : nv.visibile ? "Resta visibile sul sito" : "Resta nascosta dal sito",
+    const righe = [nv.visibile !== !!val.visibile ? (nv.visibile ? (merc ? "La sezione Mercato compare nella home" : "Il tasto «L’allevamento» compare accanto a «Prodotti»") : "La sezione viene nascosta dal sito") : nv.visibile ? "Resta visibile sul sito" : "Resta nascosta dal sito",
       merc ? [nv.nome, dataLungaIso(nv.data), nv.orario, nv.indirizzo].filter(Boolean).join(" · ") : nv.titolo, logo?.cambiata() ? "Logo cambiato" : null];
     if (!(await conferma(`Salvo e pubblico «${NOMI_SEZ[sez]}».`, righe))) return;
     save.disabled = true;
@@ -763,7 +763,7 @@ async function sitoSezione(body, sez, items, val, openId) {
     catch (x) { err.textContent = x.message || "Non salvato"; save.disabled = false; }
   } },
     h("h2", {}, merc ? "Il mercato" : "La pagina Allevamento"),
-    h("label", { class: "sw big" }, vis, h("span", { class: "sw-ui", "aria-hidden": "true" }), h("span", {}, h("b", {}, merc ? "Mostra la sezione Mercato nella home" : "Mostra il tasto «L’allevamento» sul sito"), h("small", {}, merc ? "Compare tra «Chi sono» e «Scrivimi»." : "Compare accanto a «In stagione» e apre la pagina con le foto."))),
+    h("label", { class: "sw big" }, vis, h("span", { class: "sw-ui", "aria-hidden": "true" }), h("span", {}, h("b", {}, merc ? "Mostra la sezione Mercato nella home" : "Mostra il tasto «L’allevamento» sul sito"), h("small", {}, merc ? "Compare tra «Chi sono» e «Scrivimi»." : "Compare accanto a «Prodotti» e apre la pagina con le foto."))),
     merc ? [logo.el, h("label", { class: "field" }, h("span", {}, "Nome del mercato"), f.nome), h("div", { class: "two" }, h("label", { class: "field" }, h("span", {}, "Data"), f.data), h("label", { class: "field" }, h("span", {}, "Orario"), f.orario)),
       h("div", { class: "field" }, h("label", { for: "merc-addr" }, "Indirizzo"), autoAddr(f.indirizzo))] : h("label", { class: "field" }, h("span", {}, "Titolo della pagina"), f.titolo),
     h("label", { class: "field" }, h("span", {}, merc ? "Due righe per i clienti (facoltative)" : "Introduzione (facoltativa)"), f.intro), err, h("div", { class: "btns" }, save));

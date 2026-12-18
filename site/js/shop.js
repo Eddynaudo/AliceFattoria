@@ -361,7 +361,7 @@ else if (ALBUM && !ALBUM.length) document.querySelector(".chi-album")?.setAttrib
 // ---------- Facebook ----------
 { const fb = $("#fb-link"); if (fb) { if (cfg.facebook) { fb.href = cfg.facebook; fb.target = "_blank"; fb.rel = "noopener"; } else { fb.classList.add("presto"); fb.title = "Pagina Facebook in arrivo"; fb.setAttribute("aria-disabled", "true"); } } }
 
-// ---------- Allevamento: pagina a parte, dal tasto accanto a «In stagione» ----------
+// ---------- Allevamento: pagina a parte, dal tasto accanto a «Prodotti» ----------
 (function allevamento() {
   const a = SITE.allevamento || {}, page = $("#allevamento"); if (!page || !a.visibile) return;
   document.querySelectorAll(".nav-allev").forEach((x) => (x.hidden = false));

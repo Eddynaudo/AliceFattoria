@@ -692,10 +692,10 @@ async function editProdotto(p, sezione, lista) {
   const err = h("p", { class: "err", role: "alert" }), save = h("button", { class: "btn pri", type: "submit" }, nuovo ? "Pubblica" : "Salva e pubblica");
   const chiudi = () => { closeLayer(); route(); };
   // Per un elemento già pubblicato, «Visibile» e «Disponibile» valgono subito
-  if (!nuovo) for (const [k, s, on, off] of [["visibile", vis, "Ora è visibile sul sito", "Nascosto dal sito"], ["disponibile", disp, "Di nuovo disponibile", "Ora è «Al momento non disponibile»"]]) {
+  if (!nuovo) for (const [k, s, on, off] of [["visibile", vis, "Visibile sul sito!", "Nascosto dal sito"], ["disponibile", disp, "Di nuovo disponibile!", "«Al momento non disponibile»"]]) {
     s.i.onchange = async () => { const v = s.i.checked; s.i.disabled = true; err.textContent = "";
       const { error } = await sb.from("gz_products").update({ [k]: v }).eq("id", p.id);
-      if (error) { s.i.checked = !v; err.textContent = "Non riuscito: " + error.message; logErr(k + " prodotto", error.message); } else { p[k] = v; toast(v ? on : off); }
+      if (error) { s.i.checked = !v; err.textContent = "Non riuscito: " + error.message; logErr(k + " prodotto", error.message); } else { p[k] = v; festa(v, v ? on : off); }
       s.i.disabled = false; };
     s.el.querySelector("small").textContent += " · Vale subito.";
   }
@@ -774,7 +774,7 @@ async function sitoSezione(body, sez, items, val, openId) {
     vis.disabled = true;
     try { const { data: cur } = await sb.from("gz_site").select("value").eq("name", sez).maybeSingle();
       const nv = { ...(cur?.value || val), visibile: on }; const { error } = await sb.from("gz_site").upsert({ name: sez, value: nv }); if (error) throw error;
-      val.visibile = on; toast(on ? "Ora è visibile sul sito" : "Nascosta dal sito"); }
+      val.visibile = on; festa(on, on ? (merc ? "Mercato visibile nella home!" : collab ? "Collaborazioni visibili sul sito!" : "Allevamento visibile sul sito!") : (merc ? "Mercato nascosto" : collab ? "Collaborazioni nascoste" : "Allevamento nascosto")); }
     catch (x) { vis.checked = !on; err.textContent = "Non riuscito: " + (x.message || "riprova"); logErr("visibilità " + sez, x.message); }
     vis.disabled = false; } });
   const f = merc ? { nome: h("input", { value: val.nome || "", maxLength: 80, placeholder: "Es. Mercato contadino di Novi Ligure" }), data: h("input", { type: "date", value: val.data || "" }), orario: h("input", { value: val.orario || "", maxLength: 40, placeholder: "Es. dalle 8 alle 13" }), indirizzo: h("input", { id: "merc-addr", value: val.indirizzo || "", maxLength: 160, placeholder: "Piazza, via, paese" }), intro: h("textarea", { rows: 3, maxLength: 600 }, val.intro || "") }
@@ -805,6 +805,29 @@ async function sitoSezione(body, sez, items, val, openId) {
   if (openId) { const p = items.find((x) => x.id === openId); if (p) editProdotto(p, sez, items); }
 }
 const dataLungaIso = (d) => d ? new Date(d + "T12:00:00").toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" }) : "";
+
+// ================= Festa: conferma visiva quando si accende/spegne qualcosa sul sito =================
+function applauso() { try { const A = window.AudioContext || window.webkitAudioContext; if (!A) return; const c = festa.ac ||= new A(); if (c.state === "suspended") c.resume();
+  const len = c.sampleRate * 0.06, buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 4);
+  for (let k = 0; k < 14; k++) { const t = c.currentTime + k * 0.07 + Math.random() * 0.04, src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    src.buffer = buf; f.type = "bandpass"; f.frequency.value = 1100 + Math.random() * 900; f.Q.value = 0.8; g.gain.value = 0.35 * (1 - k / 16); src.connect(f).connect(g).connect(c.destination); src.start(t); } } catch (e) {} }
+function festa(on, testo) {
+  const ridotto = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  document.querySelector(".festa")?.remove();
+  const cv = h("canvas", { class: "festa-cv" }), msg = h("div", { class: "festa-msg" + (on ? "" : " spento") }, h("span", { class: "festa-ico", "aria-hidden": "true" }, on ? "🎉" : "👏"), h("b", {}, testo), h("small", {}, on ? "I clienti lo vedono subito" : "Sparito dal sito, subito"));
+  const box = h("div", { class: "festa", role: "status", "aria-live": "polite" }, cv, msg); document.body.append(box);
+  applauso();
+  if (navigator.vibrate) try { navigator.vibrate(on ? [30, 40, 30] : 25); } catch (e) {}
+  setTimeout(() => box.classList.add("via"), 1900); setTimeout(() => box.remove(), 2400);
+  if (ridotto) return;
+  const W = cv.width = innerWidth * devicePixelRatio, H = cv.height = innerHeight * devicePixelRatio, x = cv.getContext("2d"), dpr = devicePixelRatio;
+  const col = on ? ["#e8b04a", "#7a9a3a", "#c0562b", "#f4e3b5", "#4f6b2a", "#d98c2b"] : ["#b9b2a3", "#8c8576", "#d8d1c2"];
+  const P = Array.from({ length: on ? 140 : 50 }, () => ({ x: W / 2 + (Math.random() - .5) * W * .2, y: H * .55, vx: (Math.random() - .5) * 22 * dpr, vy: (-Math.random() * 26 - 10) * dpr, r: (4 + Math.random() * 6) * dpr, a: Math.random() * 6, va: (Math.random() - .5) * .4, c: col[Math.random() * col.length | 0], q: Math.random() < .5 }));
+  const t0 = performance.now(); (function f(t) { const k = (t - t0) / 2200; if (k > 1 || !box.isConnected) return; x.clearRect(0, 0, W, H); x.globalAlpha = Math.min(1, (1 - k) * 2);
+    for (const p of P) { p.vy += .9 * dpr; p.vx *= .985; p.x += p.vx; p.y += p.vy; p.a += p.va; x.save(); x.translate(p.x, p.y); x.rotate(p.a); x.fillStyle = p.c;
+      if (p.q) x.fillRect(-p.r, -p.r / 2.5, p.r * 2, p.r / 1.25); else { x.beginPath(); x.arc(0, 0, p.r / 1.6, 0, 7); x.fill(); } x.restore(); }
+    requestAnimationFrame(f); })(t0);
+}
 
 // ================= Tecnico: errori e controlli =================
 function logErr(msg, det) { try { sb.rpc("gz_log_error", { p_dove: "admin", p_pagina: location.hash, p_msg: String(msg).slice(0, 500), p_det: String(det || "").slice(0, 2000), p_browser: navigator.userAgent.slice(0, 200), p_sid: (me?.username || "?") + "-" + (sessionStorage.gzs ||= Math.random().toString(36).slice(2)) }).then(() => {}, () => {}); } catch (e) {} }

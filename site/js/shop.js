@@ -15,15 +15,17 @@ addEventListener("error", (e) => { if (e.message) logErr(e.message, `${e.filenam
 addEventListener("unhandledrejection", (e) => logErr("Promise: " + (e.reason?.message || e.reason), e.reason?.stack));
 // prodotti, foto e sezioni: dal database (li cambia Alice dall'area admin); se non risponde, l'elenco di riserva del sito
 const DB = (path) => { const c = new AbortController(), t = setTimeout(() => c.abort(), 10000); return fetch(`${cfg.supabase.url}/rest/v1/${path}`, { signal: c.signal, headers: { apikey: cfg.supabase.key, Authorization: `Bearer ${cfg.supabase.key}` } }).then((r) => { clearTimeout(t); if (!r.ok) throw new Error("db " + r.status); return r.json(); }); };
-let tutti = [], SITE = {}, ALBUM = null;
-try {
-  const [p, s, a] = await Promise.all([DB("gz_products?select=*&order=ordine.asc,nome.asc"), DB("gz_site?select=name,value"), DB("gz_album?select=*&order=ordine.asc")]);
-  if (!p.length) throw new Error("vuoto"); tutti = p; SITE = Object.fromEntries(s.map((x) => [x.name, x.value || {}])); ALBUM = a;
-} catch (e) { tutti = (await fetch("/data/products.json").then((r) => r.json())).map((p) => ({ ...p, sezione: "fattoria", disponibile: true, richiedibile: true })); if (e.message !== "vuoto") logErr("Database non raggiunto, uso l’elenco di riserva", e.message); }
-tutti.forEach((p) => { p.unita ||= "pezzi"; p.mesi = p.mesi?.length ? p.mesi : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]; p.categoria ||= ""; });
-const products = tutti.filter((p) => p.sezione === "fattoria");
-const byId = Object.fromEntries(tutti.filter((p) => p.richiedibile !== false && p.sezione !== "allevamento").map((p) => [p.id, p]));
+let tutti = [], SITE = {}, ALBUM = null, products = [], byId = {};
 const ordinabile = (p) => p && p.disponibile !== false;
+async function leggiDati() { const [p, s, a] = await Promise.all([DB("gz_products?select=*&order=ordine.asc,nome.asc"), DB("gz_site?select=name,value"), DB("gz_album?select=*&order=ordine.asc")]); if (!p.length) throw new Error("vuoto"); return [p, Object.fromEntries(s.map((x) => [x.name, x.value || {}])), a]; }
+function applica(p, s, a) {
+  tutti = p; SITE = s; ALBUM = a;
+  tutti.forEach((x) => { x.unita ||= "pezzi"; x.mesi = x.mesi?.length ? x.mesi : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]; x.categoria ||= ""; });
+  products = tutti.filter((x) => x.sezione === "fattoria");
+  byId = Object.fromEntries(tutti.filter((x) => x.richiedibile !== false && x.sezione !== "allevamento" && x.sezione !== "collaborazioni").map((x) => [x.id, x]));
+}
+try { applica(...(await leggiDati())); }
+catch (e) { applica((await fetch("/data/products.json").then((r) => r.json())).map((x) => ({ ...x, sezione: "fattoria", disponibile: true, richiedibile: true })), {}, null); if (e.message !== "vuoto") logErr("Database non raggiunto, uso l’elenco di riserva", e.message); }
 const KEY = "graziosa-richiesta";
 let req = {}; try { req = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) {}
 Object.keys(req).forEach((k) => { if (!ordinabile(byId[k])) delete req[k]; });
@@ -278,6 +280,7 @@ function drawDrawer() {
   const opzioni = () => { const ok = products.filter(ordinabile), inS = ok.filter((p) => p.mesi.includes(now)), off = ok.filter((p) => !p.mesi.includes(now)), merc = SITE.mercato?.visibile ? tutti.filter((p) => p.sezione === "mercato" && byId[p.id] && ordinabile(p)) : [];
     return [h("option", { value: "" }, "Aggiungi un prodotto…"), h("optgroup", { label: "Adesso in fattoria" }, inS.map((p) => h("option", { value: p.id }, `${p.nome}${p.formato ? " · " + p.formato : ""}`))), merc.length ? h("optgroup", { label: "Al mercato" }, merc.map((p) => h("option", { value: p.id }, p.nome))) : null, off.length ? h("optgroup", { label: "Più avanti (la tengo da parte)" }, off.map((p) => h("option", { value: p.id }, `${p.nome} · torna a ${MESI[nextMonth(p, now) - 1]}`))) : null]; };
   const sel = h("select", { "aria-label": "Aggiungi un prodotto", onchange: (e) => { if (!e.target.value) return; setQty(e.target.value, (req[e.target.value] || 0) + 1, true); e.target.value = ""; } }, opzioni());
+  window.scriviOpzioni = () => sel.replaceChildren(...opzioni());
   let prima = Object.keys(req).length;
   window.scriviItems = () => { const list = Object.entries(req);
     if (list.length && !prima && cf.tipo !== "prodotti" && typeof drawSeg === "function") { cf.tipo = "prodotti"; saveCf(); drawSeg(); } prima = list.length;
@@ -334,8 +337,9 @@ function drawDrawer() {
 })();
 // ---------- Mercato (lo accende Alice dall'area admin) ----------
 const dataIt = (d) => { if (!d) return ""; const x = new Date(d + "T12:00:00"); return isNaN(x) ? d : x.toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" }); };
-(function mercato() {
-  const m = SITE.mercato || {}, box = $("#mercato"); if (!box || !m.visibile) return;
+function renderMercato() {
+  const m = SITE.mercato || {}, box = $("#mercato"); if (!box) return;
+  if (!m.visibile) { box.hidden = true; box.replaceChildren(); window.mercatoDraw = null; return; }
   const items = tutti.filter((p) => p.sezione === "mercato");
   const grid = h("div", { class: "merc-grid" });
   window.mercatoDraw = () => grid.replaceChildren(...items.map((p) => h("article", { class: "merc-card" + (ordinabile(p) ? "" : " off") },
@@ -352,44 +356,86 @@ const dataIt = (d) => { if (!d) return ""; const x = new Date(d + "T12:00:00"); 
     items.length ? grid : null,
     items.some((p) => byId[p.id]) ? h("p", { class: "merc-nota" }, "Quello che vedi qui puoi chiedermelo come gli altri prodotti: te lo metto da parte o te lo porto.") : null));
   box.hidden = false;
-})();
+}
 
 // ---------- foto «In fattoria» ----------
-if (ALBUM && ALBUM.length) { const ul = document.querySelector(".album"); if (ul) ul.replaceChildren(...ALBUM.map((a) => h("li", {}, h("figure", {}, h("img", { src: a.foto, alt: a.alt || a.didascalia || "", loading: "lazy", decoding: "async" }), a.didascalia ? h("figcaption", {}, a.didascalia) : null)))); }
-else if (ALBUM && !ALBUM.length) document.querySelector(".chi-album")?.setAttribute("hidden", "");
+function renderAlbum() {
+  const sec = document.querySelector(".chi-album"), ul = document.querySelector(".album"); if (!ul || !ALBUM) return;
+  if (!ALBUM.length) { sec?.setAttribute("hidden", ""); return; } sec?.removeAttribute("hidden");
+  ul.replaceChildren(...ALBUM.map((a) => h("li", {}, h("figure", {}, h("img", { src: a.foto, alt: a.alt || a.didascalia || "", loading: "lazy", decoding: "async" }), a.didascalia ? h("figcaption", {}, a.didascalia) : null))));
+}
 
 // ---------- Facebook ----------
 { const fb = $("#fb-link"); if (fb) { if (cfg.facebook) { fb.href = cfg.facebook; fb.target = "_blank"; fb.rel = "noopener"; } else { fb.classList.add("presto"); fb.title = "Pagina Facebook in arrivo"; fb.setAttribute("aria-disabled", "true"); } } }
 
-// ---------- Allevamento: pagina a parte, dal tasto accanto a «Prodotti» ----------
-(function allevamento() {
-  const a = SITE.allevamento || {}, page = $("#allevamento"); if (!page || !a.visibile) return;
-  document.querySelectorAll(".nav-allev").forEach((x) => (x.hidden = false));
+// ---------- pagine a parte: Allevamento e Collaborazioni ----------
+const PAGINE = { allevamento: "Allevamento", collaborazioni: "Collaborazioni e interviste" };
+const paginaAperta = () => location.hash.slice(1) in PAGINE && !$(location.hash).hidden ? location.hash.slice(1) : null;
+function chiudiPagina() { if (location.hash.slice(1) in PAGINE) history.pushState(null, "", location.pathname + location.search); mostraPagine(); }
+function mostraPagine() {
+  let aperta = false;
+  for (const id of Object.keys(PAGINE)) { const page = $("#" + id), on = location.hash === "#" + id && !!(SITE[id] || {}).visibile; if (!page) continue; const era = !page.hidden; page.hidden = !on; if (on) { aperta = true; if (!era) { page.scrollTop = 0; page.querySelector(".allev-back")?.focus({ preventScroll: true }); } } }
+  document.body.classList.toggle("allev-on", aperta);
+}
+addEventListener("hashchange", mostraPagine);
+addEventListener("keydown", (e) => { if (e.key === "Escape" && paginaAperta()) chiudiPagina(); });
+const testaPagina = () => h("header", { class: "allev-top" }, h("button", { type: "button", class: "allev-back", onclick: chiudiPagina }, "← Torna alla home"), h("a", { class: "btn btn-ink allev-cta", href: "#scrivi" }, "Scrivimi"));
+function renderAllevamento() {
+  const a = SITE.allevamento || {}, page = $("#allevamento"); if (!page) return;
+  document.querySelectorAll(".nav-allev").forEach((x) => (x.hidden = !a.visibile));
+  if (!a.visibile) { page.replaceChildren(); return; }
   const items = tutti.filter((p) => p.sezione === "allevamento");
-  const chiudi = () => { if (location.hash === "#allevamento") history.pushState(null, "", location.pathname + location.search); show(); };
-  page.replaceChildren(h("div", { class: "allev-in" },
-    h("header", { class: "allev-top" }, h("button", { type: "button", class: "allev-back", onclick: chiudi }, "← Torna alla home"), h("a", { class: "btn btn-ink allev-cta", href: "#scrivi", onclick: () => setTimeout(chiudi, 0) }, "Scrivimi")),
+  page.replaceChildren(h("div", { class: "allev-in" }, testaPagina(),
     h("div", { class: "wrap allev-body" }, h("h2", { class: "title", id: "allev-title" }, a.titolo || "Allevamento"), a.intro ? h("p", { class: "lead" }, a.intro) : null,
       items.length ? h("div", { class: "allev-grid" }, items.map((p) => h("article", { class: "allev-card" }, p.foto ? h("img", { src: p.foto, alt: p.nome, loading: "lazy", decoding: "async" }) : null, h("div", {}, h("h3", {}, p.nome), p.breve ? h("p", { class: "allev-breve" }, p.breve) : null, p.storia ? h("p", {}, p.storia) : null)))) : h("p", { class: "lead" }, "Presto qui le foto degli animali."))));
-  const show = () => { const on = location.hash === "#allevamento"; page.hidden = !on; document.body.classList.toggle("allev-on", on); if (on) { page.scrollTop = 0; page.querySelector(".allev-back").focus({ preventScroll: true }); } };
-  addEventListener("hashchange", show); addEventListener("keydown", (e) => { if (e.key === "Escape" && !page.hidden) chiudi(); }); show();
-})();
-
-// ---------- Collaborazioni e interviste: tasto in alto a destra, pagina a parte ----------
-(function collaborazioni() {
-  const a = SITE.collaborazioni || {}, page = $("#collaborazioni"); if (!page || !a.visibile) return;
-  $("#collab-btn").hidden = false; document.body.classList.add("con-collab");
+}
+function renderCollaborazioni() {
+  const a = SITE.collaborazioni || {}, page = $("#collaborazioni"); if (!page) return;
+  $("#collab-btn").hidden = !a.visibile; document.body.classList.toggle("con-collab", !!a.visibile);
+  if (!a.visibile) { page.replaceChildren(); return; }
   const items = tutti.filter((p) => p.sezione === "collaborazioni");
-  const chiudi = () => { if (location.hash === "#collaborazioni") history.pushState(null, "", location.pathname + location.search); show(); };
   const foto = (p) => { const l = [p.foto, ...(p.foto_extra || [])].filter(Boolean); return l.length ? h("div", { class: "co-foto n" + Math.min(l.length, 3) }, l.map((u) => h("img", { src: u, alt: p.nome, loading: "lazy", decoding: "async" }))) : null; };
-  page.replaceChildren(h("div", { class: "allev-in" },
-    h("header", { class: "allev-top" }, h("button", { type: "button", class: "allev-back", onclick: chiudi }, "← Torna alla home"), h("a", { class: "btn btn-ink allev-cta", href: "#scrivi" }, "Scrivimi")),
+  page.replaceChildren(h("div", { class: "allev-in" }, testaPagina(),
     h("div", { class: "wrap allev-body" }, h("h2", { class: "title", id: "collab-title" }, a.titolo || "Collaborazioni e interviste"), a.intro ? h("p", { class: "lead" }, a.intro) : null,
       items.length ? h("div", { class: "co-list" }, items.map((p) => h("article", { class: "co-card" }, foto(p), h("div", { class: "co-txt" }, p.breve ? h("p", { class: "co-sub" }, p.breve) : null, h("h3", {}, p.nome), p.storia ? h("p", { class: "co-desc" }, p.storia) : null,
         p.link ? h("a", { class: "co-link", href: p.link, target: "_blank", rel: "noopener" }, "Leggi l’articolo ↗") : null)))) : h("p", { class: "lead" }, "Presto qui le collaborazioni e le interviste."))));
-  const show = () => { const on = location.hash === "#collaborazioni"; page.hidden = !on; document.body.classList.toggle("allev-on", on || location.hash === "#allevamento"); if (on) { page.scrollTop = 0; page.querySelector(".allev-back").focus({ preventScroll: true }); } };
-  addEventListener("hashchange", show); addEventListener("keydown", (e) => { if (e.key === "Escape" && !page.hidden) chiudi(); }); show();
-})();
+}
+function renderSezioni() { renderMercato(); renderAlbum(); renderAllevamento(); renderCollaborazioni(); mostraPagine(); renderMenu(); }
+
+// ---------- menu del telefono (tre lineette) ----------
+function renderMenu() {
+  const nav = $("#mnav"); if (!nav) return;
+  const voci = [["#stagione", "Prodotti", "🧀"], SITE.mercato?.visibile ? ["#mercato", "Al mercato", "🧺"] : null, ["#consegna", "Consegne", "🚗"], ["#chi", "Chi sono", "👩‍🌾"], ["#scrivi", "Scrivimi", "✉️"], SITE.allevamento?.visibile ? ["#allevamento", "Allevamento", "🐐"] : null, SITE.collaborazioni?.visibile ? ["#collaborazioni", "Collaborazioni", "🤝"] : null].filter(Boolean);
+  nav.replaceChildren(...voci.map(([href, l, ic]) => h("a", { href, onclick: () => menu(false) }, h("span", { "aria-hidden": "true" }, ic), l)));
+}
+function menu(on) { const b = $("#menu-btn"), nav = $("#mnav"); if (!b) return; on = on ?? b.getAttribute("aria-expanded") !== "true"; b.setAttribute("aria-expanded", on ? "true" : "false"); nav.hidden = !on; document.body.classList.toggle("menu-on", on); }
+$("#menu-btn")?.addEventListener("click", () => menu());
+addEventListener("keydown", (e) => { if (e.key === "Escape") menu(false); });
+document.addEventListener("click", (e) => { if (document.body.classList.contains("menu-on") && !e.target.closest("#mnav, #menu-btn")) menu(false); });
+renderSezioni();
+
+// ---------- aggiornamenti in diretta: quando Alice pubblica, la pagina si aggiorna da sola ----------
+let tAgg = null, ultimoAgg = 0;
+async function aggiorna() {
+  try {
+    const [p, s, a] = await leggiDati(); ultimoAgg = Date.now();
+    const prima = JSON.stringify([tutti, SITE, ALBUM]); applica(p, s, a); if (JSON.stringify([tutti, SITE, ALBUM]) === prima) return;
+    let tolti = 0; Object.keys(req).forEach((k) => { if (!ordinabile(byId[k])) { delete req[k]; tolti++; } }); save();
+    drawGrid(); renderSezioni(); if (window.scriviOpzioni) window.scriviOpzioni();
+    if (tolti) toast(tolti === 1 ? "Un prodotto della tua richiesta non è più disponibile" : `${tolti} prodotti della richiesta non sono più disponibili`);
+  } catch (e) {}
+}
+const prossimo = (ms = 500) => { clearTimeout(tAgg); tAgg = setTimeout(aggiorna, ms); };
+function inDiretta() {
+  const s = document.createElement("script"); s.src = "/admin/vendor/supabase-2.45.4.js"; s.async = true;
+  s.onload = () => { try { const sb = window.supabase.createClient(cfg.supabase.url, cfg.supabase.key, { auth: { persistSession: false, autoRefreshToken: false } });
+    sb.channel("gz-sito").on("postgres_changes", { event: "*", schema: "public", table: "gz_products" }, () => prossimo()).on("postgres_changes", { event: "*", schema: "public", table: "gz_site" }, () => prossimo()).on("postgres_changes", { event: "*", schema: "public", table: "gz_album" }, () => prossimo()).subscribe(); } catch (e) {} };
+  document.head.append(s);
+}
+if (SITE && Object.keys(SITE).length) { (window.requestIdleCallback || ((f) => setTimeout(f, 1500)))(inDiretta); }
+// riserva: ricontrollo quando si torna sulla pagina e ogni minuto (per i prodotti nascosti, che non arrivano in diretta)
+document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - ultimoAgg > 15000) prossimo(0); });
+setInterval(() => { if (!document.hidden) prossimo(0); }, 60000);
 
 $("#req-btn").addEventListener("click", openDrawer);
 $("#bar").addEventListener("click", () => { if (count()) openDrawer(); else { const t = $("#stagione"); scrollTo({ top: t.getBoundingClientRect().top + scrollY - 70, behavior: "smooth" }); } });

@@ -50,3 +50,6 @@ alter table public.gz_products add constraint gz_products_sezione_check check (s
 alter table public.gz_products add column if not exists foto_extra text[] not null default '{}';
 alter table public.gz_products add column if not exists link text;
 insert into public.gz_site(name, value) values ('collaborazioni', '{"visibile": false, "titolo": "Collaborazioni e interviste", "intro": ""}') on conflict (name) do nothing;
+
+-- Aggiornamenti in diretta sul sito (senza ricaricare la pagina)
+alter publication supabase_realtime add table public.gz_products, public.gz_site, public.gz_album;

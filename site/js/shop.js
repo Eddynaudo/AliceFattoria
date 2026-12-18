@@ -14,7 +14,7 @@ function logErr(msg, det) { try { fetch(`${cfg.supabase.url}/rest/v1/rpc/gz_log_
 addEventListener("error", (e) => { if (e.message) logErr(e.message, `${e.filename || ""}:${e.lineno || ""}:${e.colno || ""} ${e.error?.stack || ""}`); });
 addEventListener("unhandledrejection", (e) => logErr("Promise: " + (e.reason?.message || e.reason), e.reason?.stack));
 // prodotti, foto e sezioni: dal database (li cambia Alice dall'area admin); se non risponde, l'elenco di riserva del sito
-const DB = (path) => { const c = new AbortController(), t = setTimeout(() => c.abort(), 6000); return fetch(`${cfg.supabase.url}/rest/v1/${path}`, { signal: c.signal, headers: { apikey: cfg.supabase.key, Authorization: `Bearer ${cfg.supabase.key}` } }).then((r) => { clearTimeout(t); if (!r.ok) throw new Error("db " + r.status); return r.json(); }); };
+const DB = (path) => { const c = new AbortController(), t = setTimeout(() => c.abort(), 10000); return fetch(`${cfg.supabase.url}/rest/v1/${path}`, { signal: c.signal, headers: { apikey: cfg.supabase.key, Authorization: `Bearer ${cfg.supabase.key}` } }).then((r) => { clearTimeout(t); if (!r.ok) throw new Error("db " + r.status); return r.json(); }); };
 let tutti = [], SITE = {}, ALBUM = null;
 try {
   const [p, s, a] = await Promise.all([DB("gz_products?select=*&order=ordine.asc,nome.asc"), DB("gz_site?select=name,value"), DB("gz_album?select=*&order=ordine.asc")]);

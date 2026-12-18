@@ -375,6 +375,22 @@ else if (ALBUM && !ALBUM.length) document.querySelector(".chi-album")?.setAttrib
   addEventListener("hashchange", show); addEventListener("keydown", (e) => { if (e.key === "Escape" && !page.hidden) chiudi(); }); show();
 })();
 
+// ---------- Collaborazioni e interviste: tasto in alto a destra, pagina a parte ----------
+(function collaborazioni() {
+  const a = SITE.collaborazioni || {}, page = $("#collaborazioni"); if (!page || !a.visibile) return;
+  $("#collab-btn").hidden = false; document.body.classList.add("con-collab");
+  const items = tutti.filter((p) => p.sezione === "collaborazioni");
+  const chiudi = () => { if (location.hash === "#collaborazioni") history.pushState(null, "", location.pathname + location.search); show(); };
+  const foto = (p) => { const l = [p.foto, ...(p.foto_extra || [])].filter(Boolean); return l.length ? h("div", { class: "co-foto n" + Math.min(l.length, 3) }, l.map((u) => h("img", { src: u, alt: p.nome, loading: "lazy", decoding: "async" }))) : null; };
+  page.replaceChildren(h("div", { class: "allev-in" },
+    h("header", { class: "allev-top" }, h("button", { type: "button", class: "allev-back", onclick: chiudi }, "← Torna alla home"), h("a", { class: "btn btn-ink allev-cta", href: "#scrivi" }, "Scrivimi")),
+    h("div", { class: "wrap allev-body" }, h("h2", { class: "title", id: "collab-title" }, a.titolo || "Collaborazioni e interviste"), a.intro ? h("p", { class: "lead" }, a.intro) : null,
+      items.length ? h("div", { class: "co-list" }, items.map((p) => h("article", { class: "co-card" }, foto(p), h("div", { class: "co-txt" }, p.breve ? h("p", { class: "co-sub" }, p.breve) : null, h("h3", {}, p.nome), p.storia ? h("p", { class: "co-desc" }, p.storia) : null,
+        p.link ? h("a", { class: "co-link", href: p.link, target: "_blank", rel: "noopener" }, "Leggi l’articolo ↗") : null)))) : h("p", { class: "lead" }, "Presto qui le collaborazioni e le interviste."))));
+  const show = () => { const on = location.hash === "#collaborazioni"; page.hidden = !on; document.body.classList.toggle("allev-on", on || location.hash === "#allevamento"); if (on) { page.scrollTop = 0; page.querySelector(".allev-back").focus({ preventScroll: true }); } };
+  addEventListener("hashchange", show); addEventListener("keydown", (e) => { if (e.key === "Escape" && !page.hidden) chiudi(); }); show();
+})();
+
 $("#req-btn").addEventListener("click", openDrawer);
 $("#bar").addEventListener("click", () => { if (count()) openDrawer(); else { const t = $("#stagione"); scrollTo({ top: t.getBoundingClientRect().top + scrollY - 70, behavior: "smooth" }); } });
 $("#veil").addEventListener("click", () => { closeSheet(); closeDrawer(); });

@@ -43,3 +43,10 @@ create policy "errori tecnico legge" on public.gz_errors for select to authentic
 create policy "errori tecnico cancella" on public.gz_errors for delete to authenticated using (exists (select 1 from public.gz_staff where user_id = auth.uid() and role = 'tecnico'));
 grant select, delete on public.gz_errors to authenticated;
 -- funzione gz_log_error(dove, pagina, messaggio, dettaglio, browser, sid): vedi progetto (limite 20 ogni 10 minuti, senza doppioni, 90 giorni)
+
+-- Collaborazioni e interviste: schede con più foto e un link facoltativo
+alter table public.gz_products drop constraint if exists gz_products_sezione_check;
+alter table public.gz_products add constraint gz_products_sezione_check check (sezione in ('fattoria','mercato','allevamento','collaborazioni'));
+alter table public.gz_products add column if not exists foto_extra text[] not null default '{}';
+alter table public.gz_products add column if not exists link text;
+insert into public.gz_site(name, value) values ('collaborazioni', '{"visibile": false, "titolo": "Collaborazioni e interviste", "intro": ""}') on conflict (name) do nothing;

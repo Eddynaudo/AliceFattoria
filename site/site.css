@@ -517,3 +517,27 @@ body.allev-on { overflow: hidden; }
   .allev-card h3 { font-size: 21px; }
 }
 @media (max-width: 360px) { .cat-row, .merc-grid { grid-template-columns: 1fr; } }
+
+/* ---------- Collaborazioni e interviste ---------- */
+.collab-btn { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; margin-right: 10px; padding: 9px 14px; border-radius: 12px; background: rgba(243, 235, 218, .9); color: var(--inchiostro); text-decoration: none; font-weight: 700; font-size: 16px; border: 1.5px solid rgba(42, 37, 32, .15); }
+.collab-btn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.collab-btn:hover { background: #fff; }
+.collab-btn[hidden] { display: none; }
+@media (min-width: 900px) { .con-collab .top nav { margin-left: auto; } .con-collab .collab-btn { margin-left: 10px; } }
+@media (max-width: 899px) { .collab-btn { padding: 8px 11px; font-size: 14.5px; } }
+@media (max-width: 430px) { .con-collab .brand span { display: none; } }
+.co-list { margin-top: 30px; display: grid; gap: 26px; }
+.co-card { background: #fff; border-radius: 20px; overflow: hidden; box-shadow: 0 16px 34px -24px rgba(42, 37, 32, .7); display: grid; }
+.co-foto { display: grid; gap: 4px; background: var(--carta); }
+.co-foto.n2 { grid-template-columns: 1fr 1fr; } .co-foto.n3 { grid-template-columns: repeat(3, 1fr); }
+.co-foto img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: block; }
+.co-foto.n1 img { aspect-ratio: 16 / 9; }
+.co-foto.n3 img:nth-child(n+4) { display: block; }
+.co-txt { padding: 18px 20px 22px; display: grid; gap: 6px; }
+.co-sub { font: 400 18px var(--mano); color: var(--verderame); }
+.co-txt h3 { font: 800 26px/1.15 var(--serif); }
+.co-desc { color: var(--muted); white-space: pre-line; max-width: 70ch; }
+.co-link { justify-self: start; margin-top: 6px; font-weight: 700; color: var(--verderame); }
+@media (min-width: 900px) { .co-card { grid-template-columns: 1.2fr 1fr; } .co-card .co-foto { align-content: start; } .co-txt { padding: 26px 28px; align-content: center; } }
+@media (max-width: 600px) { .co-foto.n3 { grid-template-columns: 1fr 1fr; } .co-foto.n3 img:first-child { grid-column: 1 / -1; aspect-ratio: 16 / 9; } .co-txt h3 { font-size: 22px; } }
+.con-collab .req-btn { margin-left: 0; }

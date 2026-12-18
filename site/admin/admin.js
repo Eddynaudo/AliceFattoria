@@ -96,7 +96,7 @@ async function route() {
     if (view === "clienti") await viewCustomers(box, id);
     if (view === "agenda") await viewAgenda(box, id);
     if (view === "impostazioni") await viewSettings(box);
-    if (view === "sito") { const [, sub, pid] = location.hash.slice(1).split("/"); await viewSito(box, ["home", "mercato", "allevamento"].includes(sub) ? sub : "home", pid); }
+    if (view === "sito") { const [, sub, pid] = location.hash.slice(1).split("/"); await viewSito(box, ["home", "mercato", "allevamento", "collaborazioni"].includes(sub) ? sub : "home", pid); }
   } catch (e) { console.error(e); box.replaceChildren(h("div", { class: "card" }, h("p", { class: "err" }, "Non riesco a caricare i dati. Controlla la connessione e riprova."), h("button", { class: "btn", onclick: route }, "Riprova"))); }
 }
 async function refreshBadge() { const { count } = await sb.from("gz_requests").select("id", { count: "exact", head: true }).eq("stato", "nuova"); newCount = count || 0; const a = document.querySelector('a.nav[href="#richieste"]'); if (a) { a.querySelector("b")?.remove(); if (newCount) a.append(h("b", {}, newCount)); } if (navigator.setAppBadge) navigator.setAppBadge(newCount).catch(() => {}); }
@@ -631,18 +631,30 @@ function fotoPicker(attuale, etichetta = "Foto") {
     h("div", { class: "fp-btns" }, h("button", { type: "button", class: "btn pri sm", onclick: () => inp.click() }, "📷 Scegli o scatta"), h("button", { type: "button", class: "btn ghost sm", onclick: () => { file = null; via = true; img.hidden = true; vuoto.hidden = false; } }, "Togli foto"), inp)));
   return { el, cambiata: () => !!file || via, async valore(cartella) { if (file) return await caricaFoto(file, cartella); if (via) return null; return attuale || null; } };
 }
+// più foto una accanto all'altra (collaborazioni): la prima è quella principale
+function multiFoto(attuali) {
+  let lista = attuali.map((u) => ({ u })); const tolte = [];
+  const grid = h("div", { class: "mf" });
+  const draw = () => grid.replaceChildren(...lista.map((x, i) => h("figure", { class: "mf-it" }, h("img", { src: x.f ? x.prev : fotoSrc(x.u), alt: "" }), i === 0 ? h("em", {}, "Principale") : null,
+    h("div", { class: "mf-btn" }, i ? h("button", { type: "button", "aria-label": "Sposta prima", onclick: () => { [lista[i - 1], lista[i]] = [lista[i], lista[i - 1]]; draw(); } }, "←") : null, h("button", { type: "button", "aria-label": "Togli questa foto", onclick: () => { const [r] = lista.splice(i, 1); if (r.u) tolte.push(r.u); draw(); } }, "×")))),
+    h("button", { type: "button", class: "mf-add", onclick: () => inp.click() }, h("b", {}, "+"), h("span", {}, "Aggiungi foto")));
+  const inp = h("input", { type: "file", accept: "image/*", multiple: true, hidden: true, onchange: () => { [...inp.files].filter((f) => /^image\//.test(f.type)).forEach((f) => lista.push({ f, prev: URL.createObjectURL(f) })); inp.value = ""; draw(); } });
+  draw();
+  return { el: h("div", { class: "field" }, h("span", {}, "Foto (anche più di una, si vedono una accanto all’altra)"), grid, inp), cambiata: () => tolte.length > 0 || lista.some((x) => x.f), tolte: () => tolte,
+    async valori(cartella) { const out = []; for (const x of lista) out.push(x.f ? await caricaFoto(x.f, cartella) : x.u); return out; } };
+}
 const UNITA = ["forme", "pezzi", "vasetti", "confezioni", "kg", "cestini", "cassette", "mazzi"];
-const NOMI_SEZ = { fattoria: "Schermata Home", mercato: "Mercato", allevamento: "Allevamento" };
+const NOMI_SEZ = { fattoria: "Schermata Home", mercato: "Mercato", allevamento: "Allevamento", collaborazioni: "Collaborazioni" };
 const slug = (s) => (s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "prodotto";
 
 async function viewSito(box, sub = "home", openId) {
   setTitle("Il sito");
-  const tabs = h("div", { class: "chips sito-tabs", role: "tablist", "aria-label": "Parti del sito" }, [["home", "Schermata Home"], ["mercato", "Mercato"], ["allevamento", "Allevamento"]].map(([id, l]) => h("a", { class: "chip" + (sub === id ? " on" : ""), role: "tab", "aria-selected": sub === id ? "true" : "false", href: "#sito/" + id }, l)));
+  const tabs = h("div", { class: "chips sito-tabs", role: "tablist", "aria-label": "Parti del sito" }, [["home", "Schermata Home"], ["mercato", "Mercato"], ["allevamento", "Allevamento"], ["collaborazioni", "Collaborazioni"]].map(([id, l]) => h("a", { class: "chip" + (sub === id ? " on" : ""), role: "tab", "aria-selected": sub === id ? "true" : "false", href: "#sito/" + id }, l)));
   const body = h("div", { class: "sito-body" });
-  box.replaceChildren(h("div", { class: "bar-top" }, tabs, h("a", { class: "btn sm", href: "../" + (sub === "allevamento" ? "#allevamento" : sub === "mercato" ? "#mercato" : ""), target: "_blank", rel: "noopener" }, "Vedi il sito ↗")), body);
+  box.replaceChildren(h("div", { class: "bar-top" }, tabs, h("a", { class: "btn sm", href: "../" + (sub === "home" ? "" : "#" + sub), target: "_blank", rel: "noopener" }, "Vedi il sito ↗")), body);
   const { data: rows, error } = await sb.from("gz_products").select("*").order("ordine").order("nome"); if (error) throw error;
   const { data: siteRows } = await sb.from("gz_site").select("*"); const SITO = Object.fromEntries((siteRows || []).map((x) => [x.name, x.value || {}]));
-  if (sub === "mercato" || sub === "allevamento") return sitoSezione(body, sub, rows.filter((p) => p.sezione === sub), SITO[sub] || {}, openId);
+  if (sub !== "home") return sitoSezione(body, sub, rows.filter((p) => p.sezione === sub), SITO[sub] || {}, openId);
   // ----- Schermata Home: prodotti della lavagna + foto «In fattoria»
   const prod = rows.filter((p) => p.sezione === "fattoria"), cats = [...new Set(prod.map((p) => p.categoria || "Senza categoria"))];
   const { data: album } = await sb.from("gz_album").select("*").order("ordine");
@@ -659,15 +671,16 @@ function tile(p, lista) {
 }
 async function editProdotto(p, sezione, lista) {
   const nuovo = !p; p = p || { sezione, nome: "", categoria: sezione === "fattoria" ? (lista[0]?.categoria || "") : null, formato: "", unita: "pezzi", breve: "", storia: "", foto: null, mesi: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], disponibile: true, visibile: true, richiedibile: sezione !== "allevamento" };
-  const fattoria = sezione === "fattoria", alleva = sezione === "allevamento";
-  const foto = fotoPicker(p.foto, alleva ? "Foto" : "Foto del prodotto");
+  const fattoria = sezione === "fattoria", collab = sezione === "collaborazioni", alleva = sezione === "allevamento" || collab;
+  const foto = collab ? multiFoto([p.foto, ...(p.foto_extra || [])].filter(Boolean)) : fotoPicker(p.foto, alleva ? "Foto" : "Foto del prodotto");
   const cats = [...new Set(lista.map((x) => x.categoria).filter(Boolean))];
   const f = {
-    nome: h("input", { value: p.nome, required: true, maxLength: 80, placeholder: alleva ? "Es. Le capre camosciate" : "Es. Robiola di capra" }),
+    nome: h("input", { value: p.nome, required: true, maxLength: 80, placeholder: collab ? "Es. Intervista su Il Secolo XIX" : alleva ? "Es. Le capre camosciate" : "Es. Robiola di capra" }),
+    link: h("input", { type: "url", value: p.link || "", maxLength: 400, placeholder: "https://… (articolo, video, pagina del collaboratore)" }),
     categoria: h("input", { value: p.categoria || "", maxLength: 60, list: "gz-cats" }),
     formato: h("input", { value: p.formato || "", maxLength: 80, placeholder: "Es. vasetto da 200 g" }),
     unita: h("select", {}, UNITA.map((u) => h("option", { value: u, selected: (p.unita || "pezzi") === u }, u))),
-    breve: h("input", { value: p.breve || "", maxLength: 140, placeholder: alleva ? "Una riga, es. «Sono nate a marzo»" : "Una riga che si legge sulla scheda" }),
+    breve: h("input", { value: p.breve || "", maxLength: 140, placeholder: collab ? "Es. «Dicembre 2026 · con la cantina Rossi»" : alleva ? "Una riga, es. «Sono nate a marzo»" : "Una riga che si legge sulla scheda" }),
     storia: h("textarea", { rows: 4, maxLength: 1500 }, p.storia || ""),
   };
   const mesi = new Set(p.mesi || []); const mesiBox = h("div", { class: "seg mesi" });
@@ -682,6 +695,7 @@ async function editProdotto(p, sezione, lista) {
     ev.preventDefault(); err.textContent = "";
     const row = { sezione, nome: f.nome.value.trim(), breve: f.breve.value.trim() || null, storia: f.storia.value.trim() || null, visibile: vis.i.checked, disponibile: alleva ? true : disp.i.checked, richiedibile: alleva ? false : fattoria ? true : rich.i.checked };
     if (fattoria) Object.assign(row, { categoria: f.categoria.value.trim() || "Altri prodotti", formato: f.formato.value.trim() || null, unita: f.unita.value, mesi: [...mesi].sort((a, b) => a - b) });
+    if (collab) { const l = f.link.value.trim(); if (l && !/^https?:\/\/\S+\.\S+/.test(l)) return (err.textContent = "Il link deve iniziare con https://"); row.link = l || null; }
     if (sezione === "mercato") Object.assign(row, { formato: f.formato.value.trim() || null, unita: f.unita.value });
     if (row.nome.length < 2) return (err.textContent = "Scrivi il titolo.");
     if (fattoria && !row.mesi.length) return (err.textContent = "Scegli almeno un mese in cui c’è.");
@@ -689,15 +703,15 @@ async function editProdotto(p, sezione, lista) {
     if (!(await conferma(nuovo ? "Pubblico sul sito:" : `Salvo le modifiche a «${p.nome}» e le pubblico sul sito.`, cambi.length ? cambi : ["Nessun cambiamento importante"]))) return;
     save.disabled = true; save.textContent = "Pubblico…";
     try {
-      row.foto = await foto.valore(sezione);
+      if (collab) { const arr = await foto.valori(sezione); row.foto = arr[0] || null; row.foto_extra = arr.slice(1); } else row.foto = await foto.valore(sezione);
       if (nuovo) { row.id = `${slug(row.nome)}-${Date.now().toString(36).slice(-4)}`; row.ordine = (Math.max(0, ...lista.map((x) => x.ordine || 0)) + 10); }
       const { error } = nuovo ? await sb.from("gz_products").insert(row) : await sb.from("gz_products").update(row).eq("id", p.id);
       if (error) throw error;
-      if (!nuovo && foto.cambiata() && p.foto && p.foto !== row.foto) togliFoto(p.foto);
+      if (collab) foto.tolte().forEach(togliFoto); else if (!nuovo && foto.cambiata() && p.foto && p.foto !== row.foto) togliFoto(p.foto);
       toast(nuovo ? "Pubblicato sul sito" : "Modifiche pubblicate"); chiudi();
     } catch (x) { err.textContent = x.message || "Non salvato, riprova."; save.disabled = false; save.textContent = nuovo ? "Pubblica" : "Salva e pubblica"; }
   } },
-    h("div", { class: "panel-head" }, h("h2", {}, nuovo ? (alleva ? "Nuova scheda" : "Nuovo prodotto") : p.nome), h("button", { class: "x", type: "button", "aria-label": "Chiudi", onclick: chiudi }, "×")),
+    h("div", { class: "panel-head" }, h("h2", {}, nuovo ? (collab ? "Nuova collaborazione" : alleva ? "Nuova scheda" : "Nuovo prodotto") : p.nome), h("button", { class: "x", type: "button", "aria-label": "Chiudi", onclick: chiudi }, "×")),
     h("p", { class: "hint" }, `In «${NOMI_SEZ[sezione]}»`),
     foto.el,
     h("label", { class: "field" }, h("span", {}, "Titolo"), f.nome),
@@ -705,12 +719,13 @@ async function editProdotto(p, sezione, lista) {
     sezione === "mercato" ? h("label", { class: "field" }, h("span", {}, "Formato (facoltativo)"), f.formato) : null,
     !alleva ? h("label", { class: "field" }, h("span", {}, "Si chiede a"), f.unita) : null,
     h("label", { class: "field" }, h("span", {}, alleva ? "Sottotitolo (facoltativo)" : "Descrizione breve"), f.breve),
+    collab ? h("label", { class: "field" }, h("span", {}, "Link all’articolo o all’intervista (facoltativo)"), f.link) : null,
     h("label", { class: "field" }, h("span", {}, alleva ? "Descrizione" : "Descrizione lunga (nella scheda)"), f.storia),
     fattoria ? h("div", { class: "field" }, h("span", {}, "Mesi in cui c’è"), mesiBox) : null,
     h("div", { class: "sws" }, !alleva ? disp.el : null, sezione === "mercato" ? rich.el : null, vis.el),
     err, h("div", { class: "btns" }, save, !nuovo ? h("button", { class: "btn danger ghost", type: "button", onclick: async () => {
       if (!(await conferma(`Elimino «${p.nome}» dal sito.`, ["Non si potrà recuperare.", p.foto && /\/sito\//.test(p.foto) ? "Anche la sua foto viene cancellata." : null], "Sì, elimina"))) return;
-      const { error } = await sb.from("gz_products").delete().eq("id", p.id); if (error) return toast("Non eliminato, riprova"); togliFoto(p.foto); toast("Eliminato dal sito"); chiudi(); } }, "Elimina") : null));
+      const { error } = await sb.from("gz_products").delete().eq("id", p.id); if (error) return toast("Non eliminato, riprova"); [p.foto, ...(p.foto_extra || [])].forEach(togliFoto); toast("Eliminato dal sito"); chiudi(); } }, "Elimina") : null));
   layer(form);
 }
 function albumCard(album) {
@@ -743,18 +758,18 @@ function editAlbum(a) {
     h("div", { class: "btns" }, save, h("button", { class: "btn danger ghost", type: "button", onclick: async () => { if (!(await conferma("Elimino questa foto da «In fattoria».", ["Non si potrà recuperare."], "Sì, elimina"))) return; const { error } = await sb.from("gz_album").delete().eq("id", a.id); if (error) return toast("Non eliminata"); togliFoto(a.foto); toast("Foto eliminata"); chiudi(); } }, "Elimina foto"))));
 }
 async function sitoSezione(body, sez, items, val, openId) {
-  const merc = sez === "mercato";
+  const merc = sez === "mercato", collab = sez === "collaborazioni";
   const vis = h("input", { type: "checkbox", checked: !!val.visibile });
   const f = merc ? { nome: h("input", { value: val.nome || "", maxLength: 80, placeholder: "Es. Mercato contadino di Novi Ligure" }), data: h("input", { type: "date", value: val.data || "" }), orario: h("input", { value: val.orario || "", maxLength: 40, placeholder: "Es. dalle 8 alle 13" }), indirizzo: h("input", { id: "merc-addr", value: val.indirizzo || "", maxLength: 160, placeholder: "Piazza, via, paese" }), intro: h("textarea", { rows: 3, maxLength: 600 }, val.intro || "") }
-    : { titolo: h("input", { value: val.titolo || "Allevamento", maxLength: 60 }), intro: h("textarea", { rows: 3, maxLength: 800 }, val.intro || "") };
+    : { titolo: h("input", { value: val.titolo || (collab ? "Collaborazioni e interviste" : "Allevamento"), maxLength: 60 }), intro: h("textarea", { rows: 3, maxLength: 800 }, val.intro || "") };
   const logo = merc ? fotoPicker(val.logo, "Logo del mercato") : null;
   const err = h("p", { class: "err", role: "alert" }), save = h("button", { class: "btn pri", type: "submit" }, "Salva e pubblica");
   const form = h("form", { class: "card", onsubmit: async (ev) => {
     ev.preventDefault(); err.textContent = "";
     const nv = { ...val, visibile: vis.checked, intro: f.intro.value.trim() };
-    if (merc) Object.assign(nv, { nome: f.nome.value.trim(), data: f.data.value, orario: f.orario.value.trim(), indirizzo: f.indirizzo.value.trim() }); else nv.titolo = f.titolo.value.trim() || "Allevamento";
+    if (merc) Object.assign(nv, { nome: f.nome.value.trim(), data: f.data.value, orario: f.orario.value.trim(), indirizzo: f.indirizzo.value.trim() }); else nv.titolo = f.titolo.value.trim() || (collab ? "Collaborazioni e interviste" : "Allevamento");
     if (merc && nv.visibile && !nv.nome) return (err.textContent = "Scrivi il nome del mercato prima di mostrarlo sul sito.");
-    const righe = [nv.visibile !== !!val.visibile ? (nv.visibile ? (merc ? "La sezione Mercato compare nella home" : "Il tasto «L’allevamento» compare accanto a «Prodotti»") : "La sezione viene nascosta dal sito") : nv.visibile ? "Resta visibile sul sito" : "Resta nascosta dal sito",
+    const righe = [nv.visibile !== !!val.visibile ? (nv.visibile ? (merc ? "La sezione Mercato compare nella home" : collab ? "Il tasto «Collaborazioni» compare in alto a destra" : "Il tasto «L’allevamento» compare accanto a «Prodotti»") : "La sezione viene nascosta dal sito") : nv.visibile ? "Resta visibile sul sito" : "Resta nascosta dal sito",
       merc ? [nv.nome, dataLungaIso(nv.data), nv.orario, nv.indirizzo].filter(Boolean).join(" · ") : nv.titolo, logo?.cambiata() ? "Logo cambiato" : null];
     if (!(await conferma(`Salvo e pubblico «${NOMI_SEZ[sez]}».`, righe))) return;
     save.disabled = true;
@@ -762,14 +777,14 @@ async function sitoSezione(body, sez, items, val, openId) {
       const { error } = await sb.from("gz_site").upsert({ name: sez, value: nv }); if (error) throw error; toast("Pubblicato"); route(); }
     catch (x) { err.textContent = x.message || "Non salvato"; save.disabled = false; }
   } },
-    h("h2", {}, merc ? "Il mercato" : "La pagina Allevamento"),
-    h("label", { class: "sw big" }, vis, h("span", { class: "sw-ui", "aria-hidden": "true" }), h("span", {}, h("b", {}, merc ? "Mostra la sezione Mercato nella home" : "Mostra il tasto «L’allevamento» sul sito"), h("small", {}, merc ? "Compare tra «Chi sono» e «Scrivimi»." : "Compare accanto a «Prodotti» e apre la pagina con le foto."))),
+    h("h2", {}, merc ? "Il mercato" : collab ? "La pagina Collaborazioni e interviste" : "La pagina Allevamento"),
+    h("label", { class: "sw big" }, vis, h("span", { class: "sw-ui", "aria-hidden": "true" }), h("span", {}, h("b", {}, merc ? "Mostra la sezione Mercato nella home" : collab ? "Mostra il tasto «Collaborazioni» sul sito" : "Mostra il tasto «L’allevamento» sul sito"), h("small", {}, merc ? "Compare tra «Chi sono» e «Scrivimi»." : collab ? "Compare in alto a destra, tra i pulsanti, e apre la pagina con collaborazioni e interviste." : "Compare accanto a «Prodotti» e apre la pagina con le foto."))),
     merc ? [logo.el, h("label", { class: "field" }, h("span", {}, "Nome del mercato"), f.nome), h("div", { class: "two" }, h("label", { class: "field" }, h("span", {}, "Data"), f.data), h("label", { class: "field" }, h("span", {}, "Orario"), f.orario)),
       h("div", { class: "field" }, h("label", { for: "merc-addr" }, "Indirizzo"), autoAddr(f.indirizzo))] : h("label", { class: "field" }, h("span", {}, "Titolo della pagina"), f.titolo),
     h("label", { class: "field" }, h("span", {}, merc ? "Due righe per i clienti (facoltative)" : "Introduzione (facoltativa)"), f.intro), err, h("div", { class: "btns" }, save));
   body.append(form,
-    h("section", { class: "card" }, h("div", { class: "sec-head" }, h("div", {}, h("h2", {}, merc ? "Prodotti al mercato" : "Le schede"), h("p", { class: "hint" }, merc ? "Foto, titolo e testo. Puoi decidere se si possono aggiungere alle richieste." : "Foto, titolo e descrizione degli animali.")), h("button", { class: "btn pri", onclick: () => editProdotto(null, sez, items) }, merc ? "+ Nuovo prodotto" : "+ Nuova scheda")),
-      items.length ? h("div", { class: "pr-grid" }, items.map((p) => tile(p, items))) : h("p", { class: "hint" }, merc ? "Ancora nessun prodotto: aggiungi il primo con la foto." : "Ancora nessuna scheda: aggiungi la prima con la foto.")));
+    h("section", { class: "card" }, h("div", { class: "sec-head" }, h("div", {}, h("h2", {}, merc ? "Prodotti al mercato" : collab ? "Collaborazioni e interviste" : "Le schede"), h("p", { class: "hint" }, merc ? "Foto, titolo e testo. Puoi decidere se si possono aggiungere alle richieste." : collab ? "Per ognuna: titolo, sottotitolo, descrizione, una o più foto e, se c’è, il link all’articolo." : "Foto, titolo e descrizione degli animali.")), h("button", { class: "btn pri", onclick: () => editProdotto(null, sez, items) }, merc ? "+ Nuovo prodotto" : collab ? "+ Nuova collaborazione" : "+ Nuova scheda")),
+      items.length ? h("div", { class: "pr-grid" }, items.map((p) => tile(p, items))) : h("p", { class: "hint" }, merc ? "Ancora nessun prodotto: aggiungi il primo con la foto." : collab ? "Ancora nessuna collaborazione: aggiungi la prima." : "Ancora nessuna scheda: aggiungi la prima con la foto.")));
   if (openId) { const p = items.find((x) => x.id === openId); if (p) editProdotto(p, sez, items); }
 }
 const dataLungaIso = (d) => d ? new Date(d + "T12:00:00").toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" }) : "";

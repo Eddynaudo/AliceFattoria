@@ -41,6 +41,7 @@
 <header class="top" id="top">
   <a class="brand" href="#" aria-label="La Graziosa, inizio pagina"><svg class="brand-logo" aria-hidden="true"><use href="#logo"/></svg><span>La Graziosa</span></a>
   <nav aria-label="Sezioni"><a href="#stagione">Prodotti</a><a href="#allevamento" class="nav-allev" hidden>Allevamento</a><a href="#consegna">Consegne</a><a href="#chi">Chi sono</a><a href="#scrivi">Scrivimi</a></nav>
+  <a class="collab-btn" id="collab-btn" href="#collaborazioni" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H8l-4 4z"/><path d="M8 9h8M8 12h5"/></svg><span>Collaborazioni</span></a>
   <button class="req-btn" id="req-btn" type="button" aria-label="Apri la tua richiesta"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h16l-1.4 9.2a2 2 0 0 1-2 1.8H7.4a2 2 0 0 1-2-1.8zM8 9c0-3 1.6-5 4-5s4 2 4 5"/></svg><span>Richiesta</span><b id="req-count" hidden>0</b></button>
 </header>
 
@@ -201,6 +202,7 @@
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" hidden></div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <section class="allev-page" id="allevamento" role="dialog" aria-modal="true" aria-labelledby="allev-title" hidden></section>
+<section class="allev-page collab-page" id="collaborazioni" role="dialog" aria-modal="true" aria-labelledby="collab-title" hidden></section>
 <script type="module" src="/js/shop.js"></script>
 <script>if ("serviceWorker" in navigator) navigator.serviceWorker.getRegistrations().then((r) => r.forEach((x) => x.update()));</script>
 </body>

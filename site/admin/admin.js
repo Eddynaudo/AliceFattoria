@@ -6,7 +6,7 @@ const $ = (s, r = document) => r.querySelector(s);
 function h(tag, attrs, ...kids) { const el = document.createElement(tag); for (const [k, v] of Object.entries(attrs || {})) { if (v == null || v === false) continue; if (k === "class") el.className = v; else if (k === "style" && typeof v === "object") Object.entries(v).forEach(([sk, sv]) => sk.startsWith("--") ? el.style.setProperty(sk, sv) : (el.style[sk] = sv)); else if (k.startsWith("on")) el.addEventListener(k.slice(2), v); else if (k in el && typeof v !== "string") el[k] = v; else el.setAttribute(k, v === true ? "" : v); } kids.flat(Infinity).forEach((c) => { if (c != null && c !== false) el.append(c.nodeType ? c : document.createTextNode(String(c))); }); return el; }
 const svgUse = (id, cls) => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); if (cls) s.setAttribute("class", cls); s.setAttribute("aria-hidden", "true"); const u = document.createElementNS("http://www.w3.org/2000/svg", "use"); u.setAttribute("href", "#" + id); s.append(u); return s; };
 const icon = (d) => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); s.innerHTML = d; return s; };
-const IC = { chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', back: '<path d="M10 6l-6 6 6 6M4 12h16"/>', truck: '<path d="M2 6h11v10H2zM13 9h4l4 4v3h-8z"/><circle cx="6.5" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>', people: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5M16 5.2a3 3 0 0 1 0 5.6M18 14.8c2 .7 3.2 2.4 3.2 5.2"/>', box: '<path d="M4 9h16l-1.4 9.2a2 2 0 0 1-2 1.8H7.4a2 2 0 0 1-2-1.8zM8 9c0-3 1.6-5 4-5s4 2 4 5"/>', cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>', gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.8 1.2V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3.2 14H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 9 4.6V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.8 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9c.3.6 1 1 1.6 1H21a2 2 0 1 1 0 4h-.1c-.7 0-1.3.4-1.5 1z"/>' };
+const IC = { sito: '<path d="M3 10l9-6 9 6v10H3z"/><path d="M9 20v-6h6v6"/>', chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', back: '<path d="M10 6l-6 6 6 6M4 12h16"/>', truck: '<path d="M2 6h11v10H2zM13 9h4l4 4v3h-8z"/><circle cx="6.5" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>', people: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5M16 5.2a3 3 0 0 1 0 5.6M18 14.8c2 .7 3.2 2.4 3.2 5.2"/>', box: '<path d="M4 9h16l-1.4 9.2a2 2 0 0 1-2 1.8H7.4a2 2 0 0 1-2-1.8zM8 9c0-3 1.6-5 4-5s4 2 4 5"/>', cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>', gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.8 1.2V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3.2 14H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 9 4.6V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.8 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9c.3.6 1 1 1.6 1H21a2 2 0 1 1 0 4h-.1c-.7 0-1.3.4-1.5 1z"/>' };
 let toastT; const toast = (m) => { const t = $("#toast"); t.textContent = m; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => (t.hidden = true), 2800); };
 const api = async (action, extra = {}) => { const { data, error } = await sb.functions.invoke("gz-api", { body: { action, ...extra } }); if (error) { let d = {}; try { d = await error.context.json(); } catch (e) {} throw Object.assign(new Error(d.error || error.message), { code: d.error }); } return data; };
 const MESI = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
@@ -75,7 +75,7 @@ function renderLock() {
 }
 
 // ---------------- struttura ----------------
-const TABS = () => [["andamento", "Andamento", IC.chart], ["richieste", "Richieste", IC.box], ["ordini", "Ordini", IC.truck], ["clienti", "Clienti", IC.people], ["agenda", "Agenda", IC.cal], ["impostazioni", me.role === "tecnico" ? "Sistema" : "Impostazioni", IC.gear]];
+const TABS = () => [["andamento", "Andamento", IC.chart], ["richieste", "Richieste", IC.box], ["ordini", "Ordini", IC.truck], ["clienti", "Clienti", IC.people], ["agenda", "Agenda", IC.cal], ["sito", "Il sito", IC.sito], ["impostazioni", me.role === "tecnico" ? "Sistema" : "Impostazioni", IC.gear]];
 function shell() {
   const side = h("nav", { class: "side", "aria-label": "Sezioni" }, h("div", { class: "brand" }, svgUse("logo"), "La Graziosa"),
     TABS().map(([id, label, ic]) => h("a", { class: "nav" + (view === id ? " on" : ""), href: "#" + id, "aria-current": view === id ? "page" : null }, icon(ic), label === "Impostazioni" ? h("span", {}, h("span", { class: "l-long" }, label), h("span", { class: "l-short" }, "Opzioni")) : h("span", {}, label), id === "richieste" && newCount ? h("b", {}, newCount) : null)),
@@ -96,6 +96,7 @@ async function route() {
     if (view === "clienti") await viewCustomers(box, id);
     if (view === "agenda") await viewAgenda(box, id);
     if (view === "impostazioni") await viewSettings(box);
+    if (view === "sito") { const [, sub, pid] = location.hash.slice(1).split("/"); await viewSito(box, ["home", "mercato", "allevamento"].includes(sub) ? sub : "home", pid); }
   } catch (e) { console.error(e); box.replaceChildren(h("div", { class: "card" }, h("p", { class: "err" }, "Non riesco a caricare i dati. Controlla la connessione e riprova."), h("button", { class: "btn", onclick: route }, "Riprova"))); }
 }
 async function refreshBadge() { const { count } = await sb.from("gz_requests").select("id", { count: "exact", head: true }).eq("stato", "nuova"); newCount = count || 0; const a = document.querySelector('a.nav[href="#richieste"]'); if (a) { a.querySelector("b")?.remove(); if (newCount) a.append(h("b", {}, newCount)); } if (navigator.setAppBadge) navigator.setAppBadge(newCount).catch(() => {}); }
@@ -396,7 +397,7 @@ let filtroOrd = "aperti";
 const FILTRI_ORD = [["aperti", "Da consegnare"], ["consegnato", "Consegnati"], ["incassare", "Da incassare"], ["tutti", "Tutti"]];
 const euro = (n) => Number(n || 0).toLocaleString("it-IT", { style: "currency", currency: "EUR" });
 const resta = (o) => (o.totale == null || o.stato === "annullato" ? 0 : Math.max(0, Math.round((Number(o.totale) - Number(o.incassato || 0)) * 100) / 100));
-let catalogoCache; const catalogo = async () => (catalogoCache ||= fetch("/data/products.json").then((r) => r.json()).catch(() => { catalogoCache = null; return []; }));
+let catalogoCache; const catalogo = async () => (catalogoCache ||= sb.from("gz_products").select("id, nome, formato, unita, categoria, sezione").eq("richiedibile", true).neq("sezione", "allevamento").order("ordine").then(({ data, error }) => { if (error || !data?.length) throw error || new Error("vuoto"); return data.map((x) => ({ ...x, categoria: x.sezione === "mercato" ? "Al mercato" : x.categoria || "Altri prodotti" })); }).catch(() => fetch("/data/products.json").then((r) => r.json())).catch(() => { catalogoCache = null; return []; }));
 const righe = (items) => (items || []).map((x) => `${x.qty} ${x.nome}`).join("\n");
 const daRighe = (t) => t.split("\n").map((l) => l.trim()).filter(Boolean).map((l) => { const m = l.match(/^(\d+)\s*[x×]?\s+(.+)$/i); return m ? { qty: +m[1], nome: m[2].trim() } : { qty: 1, nome: l }; });
 async function orderFromRequest(r, giorno) {
@@ -571,6 +572,7 @@ async function viewSettings(box) {
     h("h2", {}, "Cambia password"), h("label", { class: "field" }, h("span", {}, "Password attuale"), pw.old), h("label", { class: "field" }, h("span", {}, "Nuova password (almeno 8 caratteri)"), pw.n1), h("label", { class: "field" }, h("span", {}, "Ripeti la nuova password"), pw.n2), pwErr, h("div", { class: "btns" }, pwGo));
   parts.push(sicurezza, cambio);
   parts.push(out);
+  if (me.role === "tecnico") parts.unshift(await tecnicoCard());
   box.replaceChildren(h("div", { class: "set" }, parts));
 }
 
@@ -587,3 +589,223 @@ addEventListener("hashchange", () => { closeLayer(); route(); });
 navigator.serviceWorker?.addEventListener("message", (e) => { if (e.data?.type === "open") location.hash = new URL(e.data.url, location.origin).hash; if (e.data?.type === "push") refreshBadge(); });
 document.addEventListener("visibilitychange", () => { if (document.hidden) { hiddenAt = Date.now(); return; } if (!me) return; if (lockOn() && unlocked && hiddenAt && Date.now() - hiddenAt > 3 * 60 * 1000) { unlocked = false; return renderLock(); } if (unlocked || !lockOn()) refreshBadge(); });
 start();
+
+// ================= il sito: Schermata Home, Mercato, Allevamento =================
+// ogni modifica che va sul sito passa da «Confermi?»
+function conferma(titolo, righe = [], ok = "Sì, pubblica") {
+  return new Promise((res) => {
+    const chiudi = (v) => { box.remove(); res(v); };
+    const box = h("div", { class: "conf-veil", onclick: (e) => { if (e.target === box) chiudi(false); } },
+      h("div", { class: "conf", role: "alertdialog", "aria-modal": "true", "aria-labelledby": "conf-t" },
+        h("p", { class: "conf-q", id: "conf-t" }, "Confermi?"), h("p", { class: "conf-what" }, titolo),
+        righe.length ? h("ul", {}, righe.filter(Boolean).map((r) => h("li", {}, r))) : null,
+        h("div", { class: "btns" }, h("button", { class: "btn ghost", type: "button", onclick: () => chiudi(false) }, "No, torna indietro"), h("button", { class: "btn pri", type: "button", onclick: () => chiudi(true) }, ok))));
+    document.body.append(box); box.querySelector(".btn.pri").focus();
+  });
+}
+// foto dal telefono o dal computer: ridotta a 1600 px e salvata in webp nel bucket pubblico
+const FOTO_BUCKET = "graziosa-foto";
+async function riduci(file, max = 1600) {
+  const bmp = await createImageBitmap(file, { imageOrientation: "from-image" }).catch(() => null);
+  if (!bmp) throw new Error("Questo file non è una foto che riesco ad aprire (usa JPG, PNG o WEBP).");
+  const k = Math.min(1, max / Math.max(bmp.width, bmp.height)), c = document.createElement("canvas");
+  c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k); c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+  return await new Promise((ok) => c.toBlob((b) => ok(b), "image/webp", 0.82)) || await new Promise((ok) => c.toBlob((b) => ok(b), "image/jpeg", 0.85));
+}
+async function caricaFoto(file, cartella) {
+  const blob = await riduci(file), ext = blob.type === "image/webp" ? "webp" : "jpg";
+  const path = `sito/${cartella}/${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
+  const { error } = await sb.storage.from(FOTO_BUCKET).upload(path, blob, { contentType: blob.type, cacheControl: "31536000", upsert: false });
+  if (error) throw new Error("Foto non caricata: " + error.message);
+  return sb.storage.from(FOTO_BUCKET).getPublicUrl(path).data.publicUrl;
+}
+async function togliFoto(url) { const m = String(url || "").match(/\/graziosa-foto\/(sito\/.+)$/); if (m) await sb.storage.from(FOTO_BUCKET).remove([m[1]]).catch(() => {}); }
+const fotoSrc = (u) => !u ? "" : u.startsWith("/") ? "/" + u.slice(1) : u;
+// scelta della foto con anteprima
+function fotoPicker(attuale, etichetta = "Foto") {
+  let file = null, via = false;
+  const img = h("img", { alt: "", src: fotoSrc(attuale) || null, hidden: !attuale });
+  const vuoto = h("span", { class: "fp-vuoto", hidden: !!attuale }, "Nessuna foto");
+  const inp = h("input", { type: "file", accept: "image/*", hidden: true, onchange: () => { const f = inp.files[0]; if (!f) return; if (!/^image\//.test(f.type)) return toast("Scegli una foto"); file = f; via = false; img.src = URL.createObjectURL(f); img.hidden = false; vuoto.hidden = true; } });
+  const el = h("div", { class: "field" }, h("span", {}, etichetta), h("div", { class: "fp" }, h("div", { class: "fp-pic" }, img, vuoto),
+    h("div", { class: "fp-btns" }, h("button", { type: "button", class: "btn pri sm", onclick: () => inp.click() }, "📷 Scegli o scatta"), h("button", { type: "button", class: "btn ghost sm", onclick: () => { file = null; via = true; img.hidden = true; vuoto.hidden = false; } }, "Togli foto"), inp)));
+  return { el, cambiata: () => !!file || via, async valore(cartella) { if (file) return await caricaFoto(file, cartella); if (via) return null; return attuale || null; } };
+}
+const UNITA = ["forme", "pezzi", "vasetti", "confezioni", "kg", "cestini", "cassette", "mazzi"];
+const NOMI_SEZ = { fattoria: "Schermata Home", mercato: "Mercato", allevamento: "Allevamento" };
+const slug = (s) => (s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "prodotto";
+
+async function viewSito(box, sub = "home", openId) {
+  setTitle("Il sito");
+  const tabs = h("div", { class: "chips sito-tabs", role: "tablist", "aria-label": "Parti del sito" }, [["home", "Schermata Home"], ["mercato", "Mercato"], ["allevamento", "Allevamento"]].map(([id, l]) => h("a", { class: "chip" + (sub === id ? " on" : ""), role: "tab", "aria-selected": sub === id ? "true" : "false", href: "#sito/" + id }, l)));
+  const body = h("div", { class: "sito-body" });
+  box.replaceChildren(h("div", { class: "bar-top" }, tabs, h("a", { class: "btn sm", href: "../" + (sub === "allevamento" ? "#allevamento" : sub === "mercato" ? "#mercato" : ""), target: "_blank", rel: "noopener" }, "Vedi il sito ↗")), body);
+  const { data: rows, error } = await sb.from("gz_products").select("*").order("ordine").order("nome"); if (error) throw error;
+  const { data: siteRows } = await sb.from("gz_site").select("*"); const SITO = Object.fromEntries((siteRows || []).map((x) => [x.name, x.value || {}]));
+  if (sub === "mercato" || sub === "allevamento") return sitoSezione(body, sub, rows.filter((p) => p.sezione === sub), SITO[sub] || {}, openId);
+  // ----- Schermata Home: prodotti della lavagna + foto «In fattoria»
+  const prod = rows.filter((p) => p.sezione === "fattoria"), cats = [...new Set(prod.map((p) => p.categoria || "Senza categoria"))];
+  const { data: album } = await sb.from("gz_album").select("*").order("ordine");
+  body.append(
+    h("section", { class: "card" }, h("div", { class: "sec-head" }, h("div", {}, h("h2", {}, "Prodotti in vetrina"), h("p", { class: "hint" }, `${prod.length} prodotti · ${prod.filter((p) => p.disponibile === false).length} non disponibili · tocca un prodotto per cambiarlo`)), h("button", { class: "btn pri", onclick: () => editProdotto(null, "fattoria", prod) }, "+ Nuovo prodotto")),
+      cats.map((c) => h("div", { class: "pr-cat" }, h("h3", { class: "sec-t" }, c), h("div", { class: "pr-grid" }, prod.filter((p) => (p.categoria || "Senza categoria") === c).map((p) => tile(p, prod)))))),
+    albumCard(album || []));
+  if (openId) { const p = prod.find((x) => x.id === openId); if (p) editProdotto(p, "fattoria", prod); }
+}
+function tile(p, lista) {
+  return h("button", { class: "pr-tile" + (p.disponibile === false ? " off" : "") + (p.visibile === false ? " hid" : ""), onclick: () => editProdotto(p, p.sezione, lista) },
+    h("span", { class: "pr-pic" }, p.foto ? h("img", { src: fotoSrc(p.foto), alt: "", loading: "lazy" }) : h("span", {}, "📷")),
+    h("span", { class: "pr-txt" }, h("b", {}, p.nome), h("small", {}, p.formato || p.breve || ""), p.visibile === false ? h("em", { class: "pill" }, "Nascosto") : p.disponibile === false ? h("em", { class: "pill warn" }, "Non disponibile") : null));
+}
+async function editProdotto(p, sezione, lista) {
+  const nuovo = !p; p = p || { sezione, nome: "", categoria: sezione === "fattoria" ? (lista[0]?.categoria || "") : null, formato: "", unita: "pezzi", breve: "", storia: "", foto: null, mesi: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], disponibile: true, visibile: true, richiedibile: sezione !== "allevamento" };
+  const fattoria = sezione === "fattoria", alleva = sezione === "allevamento";
+  const foto = fotoPicker(p.foto, alleva ? "Foto" : "Foto del prodotto");
+  const cats = [...new Set(lista.map((x) => x.categoria).filter(Boolean))];
+  const f = {
+    nome: h("input", { value: p.nome, required: true, maxLength: 80, placeholder: alleva ? "Es. Le capre camosciate" : "Es. Robiola di capra" }),
+    categoria: h("input", { value: p.categoria || "", maxLength: 60, list: "gz-cats" }),
+    formato: h("input", { value: p.formato || "", maxLength: 80, placeholder: "Es. vasetto da 200 g" }),
+    unita: h("select", {}, UNITA.map((u) => h("option", { value: u, selected: (p.unita || "pezzi") === u }, u))),
+    breve: h("input", { value: p.breve || "", maxLength: 140, placeholder: alleva ? "Una riga, es. «Sono nate a marzo»" : "Una riga che si legge sulla scheda" }),
+    storia: h("textarea", { rows: 4, maxLength: 1500 }, p.storia || ""),
+  };
+  const mesi = new Set(p.mesi || []); const mesiBox = h("div", { class: "seg mesi" });
+  const drawMesi = () => mesiBox.replaceChildren(...MESI.map((m, i) => h("button", { type: "button", class: mesi.has(i + 1) ? "on" : "", "aria-pressed": mesi.has(i + 1) ? "true" : "false", onclick: () => { mesi.has(i + 1) ? mesi.delete(i + 1) : mesi.add(i + 1); drawMesi(); } }, m.slice(0, 3))), h("button", { type: "button", class: "tutto", onclick: () => { if (mesi.size === 12) mesi.clear(); else for (let i = 1; i <= 12; i++) mesi.add(i); drawMesi(); } }, mesi.size === 12 ? "Nessuno" : "Tutto l’anno")); drawMesi();
+  const sw = (val, label, hint) => { const i = h("input", { type: "checkbox", checked: val }); return { i, el: h("label", { class: "sw" }, i, h("span", { class: "sw-ui", "aria-hidden": "true" }), h("span", {}, h("b", {}, label), hint ? h("small", {}, hint) : null)) }; };
+  const disp = sw(p.disponibile !== false, "Disponibile", "Spento: sul sito compare «Al momento non disponibile» e non si può chiedere");
+  const vis = sw(p.visibile !== false, "Visibile sul sito", "Spento: resta qui, ma sul sito non si vede");
+  const rich = sw(p.richiedibile !== false, "Si può aggiungere alle richieste", "Il cliente lo trova tra i prodotti da chiedere");
+  const err = h("p", { class: "err", role: "alert" }), save = h("button", { class: "btn pri", type: "submit" }, nuovo ? "Pubblica" : "Salva e pubblica");
+  const chiudi = () => { closeLayer(); route(); };
+  const form = h("form", { class: "panel", role: "dialog", "aria-modal": "true", "aria-label": nuovo ? "Nuovo" : p.nome, onsubmit: async (ev) => {
+    ev.preventDefault(); err.textContent = "";
+    const row = { sezione, nome: f.nome.value.trim(), breve: f.breve.value.trim() || null, storia: f.storia.value.trim() || null, visibile: vis.i.checked, disponibile: alleva ? true : disp.i.checked, richiedibile: alleva ? false : fattoria ? true : rich.i.checked };
+    if (fattoria) Object.assign(row, { categoria: f.categoria.value.trim() || "Altri prodotti", formato: f.formato.value.trim() || null, unita: f.unita.value, mesi: [...mesi].sort((a, b) => a - b) });
+    if (sezione === "mercato") Object.assign(row, { formato: f.formato.value.trim() || null, unita: f.unita.value });
+    if (row.nome.length < 2) return (err.textContent = "Scrivi il titolo.");
+    if (fattoria && !row.mesi.length) return (err.textContent = "Scegli almeno un mese in cui c’è.");
+    const cambi = nuovo ? [`Nuovo in «${NOMI_SEZ[sezione]}»: ${row.nome}`] : [row.nome !== p.nome ? `Titolo: «${p.nome}» → «${row.nome}»` : null, foto.cambiata() ? "Foto cambiata" : null, (row.breve || "") !== (p.breve || "") || (row.storia || "") !== (p.storia || "") ? "Testo cambiato" : null, !alleva && row.disponibile !== (p.disponibile !== false) ? (row.disponibile ? "Torna disponibile" : "Diventa «Al momento non disponibile»") : null, row.visibile !== (p.visibile !== false) ? (row.visibile ? "Torna visibile sul sito" : "Nascosto dal sito") : null].filter(Boolean);
+    if (!(await conferma(nuovo ? "Pubblico sul sito:" : `Salvo le modifiche a «${p.nome}» e le pubblico sul sito.`, cambi.length ? cambi : ["Nessun cambiamento importante"]))) return;
+    save.disabled = true; save.textContent = "Pubblico…";
+    try {
+      row.foto = await foto.valore(sezione);
+      if (nuovo) { row.id = `${slug(row.nome)}-${Date.now().toString(36).slice(-4)}`; row.ordine = (Math.max(0, ...lista.map((x) => x.ordine || 0)) + 10); }
+      const { error } = nuovo ? await sb.from("gz_products").insert(row) : await sb.from("gz_products").update(row).eq("id", p.id);
+      if (error) throw error;
+      if (!nuovo && foto.cambiata() && p.foto && p.foto !== row.foto) togliFoto(p.foto);
+      toast(nuovo ? "Pubblicato sul sito" : "Modifiche pubblicate"); chiudi();
+    } catch (x) { err.textContent = x.message || "Non salvato, riprova."; save.disabled = false; save.textContent = nuovo ? "Pubblica" : "Salva e pubblica"; }
+  } },
+    h("div", { class: "panel-head" }, h("h2", {}, nuovo ? (alleva ? "Nuova scheda" : "Nuovo prodotto") : p.nome), h("button", { class: "x", type: "button", "aria-label": "Chiudi", onclick: chiudi }, "×")),
+    h("p", { class: "hint" }, `In «${NOMI_SEZ[sezione]}»`),
+    foto.el,
+    h("label", { class: "field" }, h("span", {}, "Titolo"), f.nome),
+    fattoria ? h("div", { class: "two" }, h("label", { class: "field" }, h("span", {}, "Categoria"), f.categoria, h("datalist", { id: "gz-cats" }, cats.map((c) => h("option", { value: c })))), h("label", { class: "field" }, h("span", {}, "Formato"), f.formato)) : null,
+    sezione === "mercato" ? h("label", { class: "field" }, h("span", {}, "Formato (facoltativo)"), f.formato) : null,
+    !alleva ? h("label", { class: "field" }, h("span", {}, "Si chiede a"), f.unita) : null,
+    h("label", { class: "field" }, h("span", {}, alleva ? "Sottotitolo (facoltativo)" : "Descrizione breve"), f.breve),
+    h("label", { class: "field" }, h("span", {}, alleva ? "Descrizione" : "Descrizione lunga (nella scheda)"), f.storia),
+    fattoria ? h("div", { class: "field" }, h("span", {}, "Mesi in cui c’è"), mesiBox) : null,
+    h("div", { class: "sws" }, !alleva ? disp.el : null, sezione === "mercato" ? rich.el : null, vis.el),
+    err, h("div", { class: "btns" }, save, !nuovo ? h("button", { class: "btn danger ghost", type: "button", onclick: async () => {
+      if (!(await conferma(`Elimino «${p.nome}» dal sito.`, ["Non si potrà recuperare.", p.foto && /\/sito\//.test(p.foto) ? "Anche la sua foto viene cancellata." : null], "Sì, elimina"))) return;
+      const { error } = await sb.from("gz_products").delete().eq("id", p.id); if (error) return toast("Non eliminato, riprova"); togliFoto(p.foto); toast("Eliminato dal sito"); chiudi(); } }, "Elimina") : null));
+  layer(form);
+}
+function albumCard(album) {
+  let ordine = album.slice(), cambiato = false;
+  const grid = h("div", { class: "al-grid" }), salvaOrd = h("button", { class: "btn pri", hidden: true, onclick: async () => {
+    if (!(await conferma("Pubblico il nuovo ordine delle foto «In fattoria».", ordine.map((a, i) => `${i + 1}. ${a.didascalia || "foto senza didascalia"}`)))) return;
+    for (const [i, a] of ordine.entries()) await sb.from("gz_album").update({ ordine: (i + 1) * 10 }).eq("id", a.id);
+    toast("Ordine pubblicato"); route(); } }, "Pubblica il nuovo ordine");
+  const sposta = (i, d) => { const j = i + d; if (j < 0 || j >= ordine.length) return; [ordine[i], ordine[j]] = [ordine[j], ordine[i]]; cambiato = true; draw(); };
+  const draw = () => { salvaOrd.hidden = !cambiato; grid.replaceChildren(...ordine.map((a, i) => h("figure", { class: "al-item" }, h("button", { type: "button", class: "al-pic", onclick: () => editAlbum(a), "aria-label": "Modifica la foto " + (a.didascalia || "") }, h("img", { src: fotoSrc(a.foto), alt: "", loading: "lazy" })),
+    h("figcaption", {}, a.didascalia || h("i", {}, "senza didascalia")), h("div", { class: "al-mv" }, h("button", { type: "button", "aria-label": "Sposta prima", disabled: !i, onclick: () => sposta(i, -1) }, "←"), h("button", { type: "button", "aria-label": "Sposta dopo", disabled: i === ordine.length - 1, onclick: () => sposta(i, 1) }, "→"))))); };
+  draw();
+  const multi = h("input", { type: "file", accept: "image/*", multiple: true, hidden: true, onchange: async () => {
+    const files = [...multi.files].filter((f) => /^image\//.test(f.type)); multi.value = ""; if (!files.length) return;
+    if (!(await conferma(`Aggiungo ${files.length} ${files.length === 1 ? "foto" : "foto"} a «In fattoria» e le pubblico sul sito.`, files.map((f) => f.name)))) return;
+    toast("Carico le foto…"); let n = 0, base = Math.max(0, ...album.map((a) => a.ordine || 0));
+    for (const f of files) { try { const url = await caricaFoto(f, "album"); base += 10; const { error } = await sb.from("gz_album").insert({ foto: url, ordine: base }); if (!error) n++; } catch (x) { toast(x.message); } }
+    toast(`${n} foto pubblicate`); route(); } });
+  return h("section", { class: "card" }, h("div", { class: "sec-head" }, h("div", {}, h("h2", {}, "Foto «In fattoria»"), h("p", { class: "hint" }, "Tocca una foto per cambiarla, scrivere la didascalia o eliminarla. Con le frecce cambi l’ordine.")), h("button", { class: "btn pri", onclick: () => multi.click() }, "+ Aggiungi foto"), multi), grid, salvaOrd);
+}
+function editAlbum(a) {
+  const foto = fotoPicker(a.foto, "Foto"), did = h("input", { value: a.didascalia || "", maxLength: 80, placeholder: "Es. Al pascolo, la sera" }), alt = h("input", { value: a.alt || "", maxLength: 160, placeholder: "Cosa si vede, per chi non vede la foto" });
+  const err = h("p", { class: "err", role: "alert" }), save = h("button", { class: "btn pri", type: "submit" }, "Salva e pubblica"); const chiudi = () => { closeLayer(); route(); };
+  layer(h("form", { class: "panel", role: "dialog", "aria-modal": "true", "aria-label": "Foto in fattoria", onsubmit: async (ev) => {
+    ev.preventDefault(); if (!foto.cambiata() && did.value.trim() === (a.didascalia || "") && alt.value.trim() === (a.alt || "")) return chiudi();
+    if (!(await conferma("Pubblico la foto modificata in «In fattoria».", [foto.cambiata() ? "Foto cambiata" : null, did.value.trim() !== (a.didascalia || "") ? `Didascalia: «${did.value.trim() || "nessuna"}»` : null]))) return;
+    save.disabled = true; try { const url = await foto.valore("album"); if (!url) throw new Error("Scegli una foto: una foto dell’album non può restare vuota."); const { error } = await sb.from("gz_album").update({ foto: url, didascalia: did.value.trim() || null, alt: alt.value.trim() || null }).eq("id", a.id); if (error) throw error; if (url !== a.foto) togliFoto(a.foto); toast("Foto pubblicata"); chiudi(); } catch (x) { err.textContent = x.message; save.disabled = false; } } },
+    h("div", { class: "panel-head" }, h("h2", {}, "Foto «In fattoria»"), h("button", { class: "x", type: "button", "aria-label": "Chiudi", onclick: chiudi }, "×")),
+    foto.el, h("label", { class: "field" }, h("span", {}, "Didascalia"), did), h("label", { class: "field" }, h("span", {}, "Descrizione per chi non vede (facoltativa)"), alt), err,
+    h("div", { class: "btns" }, save, h("button", { class: "btn danger ghost", type: "button", onclick: async () => { if (!(await conferma("Elimino questa foto da «In fattoria».", ["Non si potrà recuperare."], "Sì, elimina"))) return; const { error } = await sb.from("gz_album").delete().eq("id", a.id); if (error) return toast("Non eliminata"); togliFoto(a.foto); toast("Foto eliminata"); chiudi(); } }, "Elimina foto"))));
+}
+async function sitoSezione(body, sez, items, val, openId) {
+  const merc = sez === "mercato";
+  const vis = h("input", { type: "checkbox", checked: !!val.visibile });
+  const f = merc ? { nome: h("input", { value: val.nome || "", maxLength: 80, placeholder: "Es. Mercato contadino di Novi Ligure" }), data: h("input", { type: "date", value: val.data || "" }), orario: h("input", { value: val.orario || "", maxLength: 40, placeholder: "Es. dalle 8 alle 13" }), indirizzo: h("input", { id: "merc-addr", value: val.indirizzo || "", maxLength: 160, placeholder: "Piazza, via, paese" }), intro: h("textarea", { rows: 3, maxLength: 600 }, val.intro || "") }
+    : { titolo: h("input", { value: val.titolo || "Allevamento", maxLength: 60 }), intro: h("textarea", { rows: 3, maxLength: 800 }, val.intro || "") };
+  const logo = merc ? fotoPicker(val.logo, "Logo del mercato") : null;
+  const err = h("p", { class: "err", role: "alert" }), save = h("button", { class: "btn pri", type: "submit" }, "Salva e pubblica");
+  const form = h("form", { class: "card", onsubmit: async (ev) => {
+    ev.preventDefault(); err.textContent = "";
+    const nv = { ...val, visibile: vis.checked, intro: f.intro.value.trim() };
+    if (merc) Object.assign(nv, { nome: f.nome.value.trim(), data: f.data.value, orario: f.orario.value.trim(), indirizzo: f.indirizzo.value.trim() }); else nv.titolo = f.titolo.value.trim() || "Allevamento";
+    if (merc && nv.visibile && !nv.nome) return (err.textContent = "Scrivi il nome del mercato prima di mostrarlo sul sito.");
+    const righe = [nv.visibile !== !!val.visibile ? (nv.visibile ? (merc ? "La sezione Mercato compare nella home" : "Il tasto «L’allevamento» compare accanto a «In stagione»") : "La sezione viene nascosta dal sito") : nv.visibile ? "Resta visibile sul sito" : "Resta nascosta dal sito",
+      merc ? [nv.nome, dataLungaIso(nv.data), nv.orario, nv.indirizzo].filter(Boolean).join(" · ") : nv.titolo, logo?.cambiata() ? "Logo cambiato" : null];
+    if (!(await conferma(`Salvo e pubblico «${NOMI_SEZ[sez]}».`, righe))) return;
+    save.disabled = true;
+    try { if (merc) { nv.logo = await logo.valore("mercato"); if (logo.cambiata() && val.logo && val.logo !== nv.logo) togliFoto(val.logo); }
+      const { error } = await sb.from("gz_site").upsert({ name: sez, value: nv }); if (error) throw error; toast("Pubblicato"); route(); }
+    catch (x) { err.textContent = x.message || "Non salvato"; save.disabled = false; }
+  } },
+    h("h2", {}, merc ? "Il mercato" : "La pagina Allevamento"),
+    h("label", { class: "sw big" }, vis, h("span", { class: "sw-ui", "aria-hidden": "true" }), h("span", {}, h("b", {}, merc ? "Mostra la sezione Mercato nella home" : "Mostra il tasto «L’allevamento» sul sito"), h("small", {}, merc ? "Compare tra «Chi sono» e «Scrivimi»." : "Compare accanto a «In stagione» e apre la pagina con le foto."))),
+    merc ? [logo.el, h("label", { class: "field" }, h("span", {}, "Nome del mercato"), f.nome), h("div", { class: "two" }, h("label", { class: "field" }, h("span", {}, "Data"), f.data), h("label", { class: "field" }, h("span", {}, "Orario"), f.orario)),
+      h("div", { class: "field" }, h("label", { for: "merc-addr" }, "Indirizzo"), autoAddr(f.indirizzo))] : h("label", { class: "field" }, h("span", {}, "Titolo della pagina"), f.titolo),
+    h("label", { class: "field" }, h("span", {}, merc ? "Due righe per i clienti (facoltative)" : "Introduzione (facoltativa)"), f.intro), err, h("div", { class: "btns" }, save));
+  body.append(form,
+    h("section", { class: "card" }, h("div", { class: "sec-head" }, h("div", {}, h("h2", {}, merc ? "Prodotti al mercato" : "Le schede"), h("p", { class: "hint" }, merc ? "Foto, titolo e testo. Puoi decidere se si possono aggiungere alle richieste." : "Foto, titolo e descrizione degli animali.")), h("button", { class: "btn pri", onclick: () => editProdotto(null, sez, items) }, merc ? "+ Nuovo prodotto" : "+ Nuova scheda")),
+      items.length ? h("div", { class: "pr-grid" }, items.map((p) => tile(p, items))) : h("p", { class: "hint" }, merc ? "Ancora nessun prodotto: aggiungi il primo con la foto." : "Ancora nessuna scheda: aggiungi la prima con la foto.")));
+  if (openId) { const p = items.find((x) => x.id === openId); if (p) editProdotto(p, sez, items); }
+}
+const dataLungaIso = (d) => d ? new Date(d + "T12:00:00").toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" }) : "";
+
+// ================= Tecnico: errori e controlli =================
+function logErr(msg, det) { try { sb.rpc("gz_log_error", { p_dove: "admin", p_pagina: location.hash, p_msg: String(msg).slice(0, 500), p_det: String(det || "").slice(0, 2000), p_browser: navigator.userAgent.slice(0, 200), p_sid: (me?.username || "?") + "-" + (sessionStorage.gzs ||= Math.random().toString(36).slice(2)) }).then(() => {}, () => {}); } catch (e) {} }
+addEventListener("error", (e) => { if (e.message) logErr(e.message, `${e.filename || ""}:${e.lineno || ""} ${e.error?.stack || ""}`); });
+addEventListener("unhandledrejection", (e) => logErr("Promise: " + (e.reason?.message || e.reason), e.reason?.stack));
+async function tecnicoCard() {
+  const box = h("section", { class: "card" }, h("h2", {}, "Controllo tecnico"), h("p", { class: "hint" }, "Controllo in corso…"));
+  (async () => {
+    const t0 = performance.now();
+    const [er, pr, al, rq, si, fat] = await Promise.all([
+      sb.from("gz_errors").select("*").order("created_at", { ascending: false }).limit(200),
+      sb.from("gz_products").select("id, sezione, foto, disponibile, visibile"),
+      sb.from("gz_album").select("id", { count: "exact", head: true }),
+      sb.from("gz_requests").select("created_at").order("created_at", { ascending: false }).limit(1),
+      api("status").catch((e) => ({ errore: e.message })),
+      sb.from("gz_settings").select("value").eq("name", "fattoria").maybeSingle()]);
+    const ms = Math.round(performance.now() - t0), prods = pr.data || [], errs = er.data || [];
+    const ck = (ok, testo, nota) => h("li", { class: ok ? "ok" : "ko" }, h("b", {}, ok ? "✓" : "!"), h("span", {}, testo, nota ? h("small", {}, nota) : null));
+    const senzaFoto = prods.filter((p) => !p.foto).length;
+    const gruppi = {}; errs.forEach((e) => { const k = (e.dove || "") + "|" + e.messaggio; (gruppi[k] ||= { ...e, n: 0, ultimo: e.created_at }).n++; });
+    const lista = Object.values(gruppi).sort((a, b) => new Date(b.ultimo) - new Date(a.ultimo));
+    box.replaceChildren(h("h2", {}, "Controllo tecnico"),
+      h("ul", { class: "checks" },
+        ck(!er.error && !pr.error, `Database raggiungibile (${ms} ms)`),
+        ck(prods.length > 0, `${prods.length} prodotti sul sito`, `${prods.filter((p) => p.sezione === "fattoria").length} in home · ${prods.filter((p) => p.sezione === "mercato").length} al mercato · ${prods.filter((p) => p.sezione === "allevamento").length} allevamento`),
+        ck(!senzaFoto, senzaFoto ? `${senzaFoto} prodotti senza foto` : "Tutti i prodotti hanno la foto"),
+        ck((al.count || 0) > 0, `${al.count || 0} foto in «In fattoria»`),
+        ck(!!fat.data?.value?.lat && (fat.data.value.indirizzo || "").length > 15, "Indirizzo della fattoria per le distanze", fat.data?.value?.indirizzo ? `Ora: «${fat.data.value.indirizzo}»${(fat.data.value.indirizzo || "").length <= 15 ? " — troppo generico, km e tempi partono da lì" : ""}` : "Non impostato"),
+        ck(!si.errore, si.errore ? "Funzione del server: non risponde" : "Funzione del server attiva", si.errore || `${si.devices || 0} dispositivi con le notifiche · e-mail ${si.mail ? "attive" : "non configurate"}`),
+        ck(true, rq.data?.[0] ? "Ultima richiesta ricevuta " + ago(rq.data[0].created_at) : "Nessuna richiesta ancora")),
+      h("div", { class: "sec-head" }, h("h3", { class: "sec-t" }, `Errori degli ultimi 90 giorni (${errs.length})`), errs.length ? h("button", { class: "btn sm ghost", onclick: async () => { if (!(await conferma("Segno tutti gli errori come risolti (li cancello dal registro).", [], "Sì, cancella"))) return; await sb.from("gz_errors").delete().gte("id", 0); toast("Registro svuotato"); route(); } }, "Segna tutti risolti") : null),
+      lista.length ? h("ul", { class: "errs" }, lista.slice(0, 40).map((e) => h("li", {}, h("details", {}, h("summary", {}, h("span", { class: "pill" + (e.dove === "admin" ? " warn" : "") }, e.dove === "admin" ? "Area admin" : e.dove === "server" ? "Server" : "Sito"), h("b", {}, e.messaggio), h("small", {}, `${e.n > 1 ? e.n + " volte · " : ""}ultima ${ago(e.ultimo)} · ${e.pagina || ""}`)),
+        h("pre", {}, [e.dettaglio, e.browser].filter(Boolean).join("\n\n")))))) : h("p", { class: "hint" }, "Nessun errore registrato: tutto liscio."));
+  })().catch((e) => box.replaceChildren(h("h2", {}, "Controllo tecnico"), h("p", { class: "err" }, "Controllo non riuscito: " + e.message)));
+  return box;
+}

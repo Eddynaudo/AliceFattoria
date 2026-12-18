@@ -7,12 +7,27 @@ let toastT; const toast = (m) => { const t = $("#toast"); t.textContent = m; t.h
 const UNO = { forme: "forma", confezioni: "confezione", pezzi: "pezzo", cestini: "cestino", cassettine: "cassettina", cassette: "cassetta", vasetti: "vasetto", kg: "kg" };
 const un = (p, q) => (q === 1 ? UNO[p.unita] || p.unita : p.unita);
 const MESI = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
-const [products, cfg] = await Promise.all([fetch("/data/products.json").then((r) => r.json()), fetch("/data/config.json").then((r) => r.json())]);
-const byId = Object.fromEntries(products.map((p) => [p.id, p]));
+const cfg = await fetch("/data/config.json").then((r) => r.json());
+// errori del sito: finiscono nel registro che vede il Tecnico
+const SID = (() => { try { let s = sessionStorage.getItem("gz-sid"); if (!s) { s = Math.random().toString(36).slice(2) + Date.now().toString(36); sessionStorage.setItem("gz-sid", s); } return s; } catch (e) { return "anon-" + Date.now(); } })();
+function logErr(msg, det) { try { fetch(`${cfg.supabase.url}/rest/v1/rpc/gz_log_error`, { method: "POST", keepalive: true, headers: { "Content-Type": "application/json", apikey: cfg.supabase.key, Authorization: `Bearer ${cfg.supabase.key}` }, body: JSON.stringify({ p_dove: "sito", p_pagina: location.pathname + location.hash, p_msg: String(msg).slice(0, 500), p_det: String(det || "").slice(0, 2000), p_browser: navigator.userAgent.slice(0, 200), p_sid: SID }) }); } catch (e) {} }
+addEventListener("error", (e) => { if (e.message) logErr(e.message, `${e.filename || ""}:${e.lineno || ""}:${e.colno || ""} ${e.error?.stack || ""}`); });
+addEventListener("unhandledrejection", (e) => logErr("Promise: " + (e.reason?.message || e.reason), e.reason?.stack));
+// prodotti, foto e sezioni: dal database (li cambia Alice dall'area admin); se non risponde, l'elenco di riserva del sito
+const DB = (path) => { const c = new AbortController(), t = setTimeout(() => c.abort(), 6000); return fetch(`${cfg.supabase.url}/rest/v1/${path}`, { signal: c.signal, headers: { apikey: cfg.supabase.key, Authorization: `Bearer ${cfg.supabase.key}` } }).then((r) => { clearTimeout(t); if (!r.ok) throw new Error("db " + r.status); return r.json(); }); };
+let tutti = [], SITE = {}, ALBUM = null;
+try {
+  const [p, s, a] = await Promise.all([DB("gz_products?select=*&order=ordine.asc,nome.asc"), DB("gz_site?select=name,value"), DB("gz_album?select=*&order=ordine.asc")]);
+  if (!p.length) throw new Error("vuoto"); tutti = p; SITE = Object.fromEntries(s.map((x) => [x.name, x.value || {}])); ALBUM = a;
+} catch (e) { tutti = (await fetch("/data/products.json").then((r) => r.json())).map((p) => ({ ...p, sezione: "fattoria", disponibile: true, richiedibile: true })); if (e.message !== "vuoto") logErr("Database non raggiunto, uso l’elenco di riserva", e.message); }
+tutti.forEach((p) => { p.unita ||= "pezzi"; p.mesi = p.mesi?.length ? p.mesi : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]; p.categoria ||= ""; });
+const products = tutti.filter((p) => p.sezione === "fattoria");
+const byId = Object.fromEntries(tutti.filter((p) => p.richiedibile !== false && p.sezione !== "allevamento").map((p) => [p.id, p]));
+const ordinabile = (p) => p && p.disponibile !== false;
 const KEY = "graziosa-richiesta";
 let req = {}; try { req = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) {}
-Object.keys(req).forEach((k) => { if (!byId[k]) delete req[k]; });
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(req)); } catch (e) {} drawCount(); if (window.scriviItems) window.scriviItems(); };
+Object.keys(req).forEach((k) => { if (!ordinabile(byId[k])) delete req[k]; });
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(req)); } catch (e) {} drawCount(); if (window.scriviItems) window.scriviItems(); if (window.mercatoDraw) window.mercatoDraw(); };
 const count = () => Object.values(req).reduce((a, b) => a + b, 0);
 function drawCount() { const b = $("#req-count"), n = count(); b.hidden = !n; b.textContent = n;
   const bar = $("#bar"); if (bar) { bar.classList.toggle("has-items", !!n); $("#bar-t").textContent = n ? "La tua richiesta" : "Fai una richiesta"; $("#bar-s").textContent = n ? `${n} ${n === 1 ? "prodotto scelto" : "prodotti scelti"} · rivedi e invia` : "Scegli i prodotti, poi mandamela"; $("#bar-n").textContent = n || "+"; } }
@@ -37,10 +52,10 @@ const stepper = (p, cls = "") => { const q = req[p.id] || 0; return h("div", { c
 function drawGrid() {
   const inSeason = products.filter((p) => p.mesi.includes(month)), off = products.filter((p) => !p.mesi.includes(month));
   const cats = [...new Set(inSeason.map((p) => p.categoria))];
-  const card = (p) => h("article", { class: "card" },
+  const card = (p) => h("article", { class: "card" + (ordinabile(p) ? "" : " off") },
     h("button", { type: "button", class: "card-pic", onclick: () => openProduct(p), "aria-label": `Apri la scheda di ${p.nome}` }, pic(p)),
     h("div", { class: "card-body" }, h("h4", {}, p.nome), h("p", { class: "fmt" }, p.formato), h("p", { class: "short" }, p.breve), h("p", { class: "quando" }, quando(p.mesi)),
-      h("div", { class: "card-foot" }, req[p.id] ? [stepper(p), h("span", { class: "in-req" }, `${un(p, req[p.id])} nella richiesta`)] : h("button", { type: "button", class: "add", onclick: () => { setQty(p.id, 1); toast(`${p.nome}: aggiunto alla richiesta`); } }, "Aggiungi alla richiesta"))));
+      h("div", { class: "card-foot" }, !ordinabile(p) ? h("span", { class: "non-disp" }, "Al momento non disponibile") : req[p.id] ? [stepper(p), h("span", { class: "in-req" }, `${un(p, req[p.id])} nella richiesta`)] : h("button", { type: "button", class: "add", onclick: () => { setQty(p.id, 1); toast(`${p.nome}: aggiunto alla richiesta`); } }, "Aggiungi alla richiesta"))));
   const sx = {}; document.querySelectorAll("#grid .cat-row").forEach((r) => { sx[r.dataset.cat] = r.scrollLeft; });
   const catId = (c) => "cat-" + cats.indexOf(c);
   $("#grid").replaceChildren(...(inSeason.length ? [
@@ -73,7 +88,7 @@ function openProduct(p) {
     h("div", { class: "sheet-pic" + (p.foto ? " has-foto" : "") }, p.foto ? pic(p) : [cv, h("small", {}, "Trascina per girarlo")]),
     h("div", { class: "sheet-txt" }, h("p", { class: "cat" }, p.categoria), h("h2", {}, p.nome), h("p", { class: "fmt" }, p.formato), h("p", {}, p.storia),
       h("p", { class: "note" }, `${quando(p.mesi)}. Il prezzo te lo confermo nella risposta, insieme al giorno di consegna.${p.illustrativa ? " La foto è indicativa." : ""}`),
-      h("div", { class: "buy" }, h("div", { class: "qty" }, h("button", { type: "button", "aria-label": "Uno in meno", onclick: () => { q = Math.max(1, q - 1); qEl.textContent = q; } }, "−"), qEl, h("button", { type: "button", "aria-label": "Uno in più", onclick: () => { q = Math.min(20, q + 1); qEl.textContent = q; } }, "+")),
+      !ordinabile(byId[p.id]) ? h("p", { class: "non-disp big" }, p.sezione === "allevamento" ? "" : "Al momento non disponibile: scrivimi se ti interessa, ti avviso quando torna.") : h("div", { class: "buy" }, h("div", { class: "qty" }, h("button", { type: "button", "aria-label": "Uno in meno", onclick: () => { q = Math.max(1, q - 1); qEl.textContent = q; } }, "−"), qEl, h("button", { type: "button", "aria-label": "Uno in più", onclick: () => { q = Math.min(20, q + 1); qEl.textContent = q; } }, "+")),
         h("span", {}, p.unita),
         h("button", { type: "button", class: "btn btn-ink", onclick: () => { setQty(p.id, q); closeSheet(); toast(`${p.nome}: ${q} ${un(p, q)} nella richiesta`); } }, req[p.id] ? "Aggiorna la richiesta" : "Aggiungi alla richiesta"))));
   sheet.hidden = false; $("#veil").hidden = false; document.body.classList.add("lock"); sheet.setAttribute("aria-label", p.nome);
@@ -260,8 +275,8 @@ function drawDrawer() {
   const addr = makeAddr(form, { save: saveForm, title: "Indirizzo di consegna", intro: "Se vuoi una consegna, dimmi dove: è facoltativo, ma così ti rispondo già con giorno e orario." });
   const inp = (o, k, ph, type = "text", ac) => h("input", { value: o[k] || "", placeholder: ph, type, autocomplete: ac || null, oninput: (e) => { o[k] = e.target.value; o === form ? saveForm() : saveCf(); } });
   const items = h("div", { class: "sc-items" });
-  const opzioni = () => { const inS = products.filter((p) => p.mesi.includes(now)), off = products.filter((p) => !p.mesi.includes(now));
-    return [h("option", { value: "" }, "Aggiungi un prodotto…"), h("optgroup", { label: "Adesso in fattoria" }, inS.map((p) => h("option", { value: p.id }, `${p.nome} · ${p.formato}`))), off.length ? h("optgroup", { label: "Più avanti (la tengo da parte)" }, off.map((p) => h("option", { value: p.id }, `${p.nome} · torna a ${MESI[nextMonth(p, now) - 1]}`))) : null]; };
+  const opzioni = () => { const ok = products.filter(ordinabile), inS = ok.filter((p) => p.mesi.includes(now)), off = ok.filter((p) => !p.mesi.includes(now)), merc = SITE.mercato?.visibile ? tutti.filter((p) => p.sezione === "mercato" && byId[p.id] && ordinabile(p)) : [];
+    return [h("option", { value: "" }, "Aggiungi un prodotto…"), h("optgroup", { label: "Adesso in fattoria" }, inS.map((p) => h("option", { value: p.id }, `${p.nome}${p.formato ? " · " + p.formato : ""}`))), merc.length ? h("optgroup", { label: "Al mercato" }, merc.map((p) => h("option", { value: p.id }, p.nome))) : null, off.length ? h("optgroup", { label: "Più avanti (la tengo da parte)" }, off.map((p) => h("option", { value: p.id }, `${p.nome} · torna a ${MESI[nextMonth(p, now) - 1]}`))) : null]; };
   const sel = h("select", { "aria-label": "Aggiungi un prodotto", onchange: (e) => { if (!e.target.value) return; setQty(e.target.value, (req[e.target.value] || 0) + 1, true); e.target.value = ""; } }, opzioni());
   let prima = Object.keys(req).length;
   window.scriviItems = () => { const list = Object.entries(req);
@@ -317,6 +332,49 @@ function drawDrawer() {
     h("div", { class: "sc-c sc-static" }, h("span", { class: "sc-i", "aria-hidden": "true" }, "🚗"), h("span", {}, h("small", {}, "Consegne"), h("b", {}, "Di persona, ovunque"), h("small", {}, "Soprattutto nel Nord Italia; le altre zone le valuto su richiesta, così nessuno resta escluso."))),
   ].filter(Boolean));
 })();
+// ---------- Mercato (lo accende Alice dall'area admin) ----------
+const dataIt = (d) => { if (!d) return ""; const x = new Date(d + "T12:00:00"); return isNaN(x) ? d : x.toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" }); };
+(function mercato() {
+  const m = SITE.mercato || {}, box = $("#mercato"); if (!box || !m.visibile) return;
+  const items = tutti.filter((p) => p.sezione === "mercato");
+  const grid = h("div", { class: "merc-grid" });
+  window.mercatoDraw = () => grid.replaceChildren(...items.map((p) => h("article", { class: "merc-card" + (ordinabile(p) ? "" : " off") },
+    h("button", { type: "button", class: "merc-pic", onclick: () => openProduct(p), "aria-label": "Apri la scheda di " + p.nome }, p.foto ? h("img", { src: p.foto, alt: "", loading: "lazy", decoding: "async" }) : h("span", { class: "ph" })),
+    h("div", { class: "merc-body" }, h("h3", {}, p.nome), p.breve || p.storia ? h("p", {}, p.breve || p.storia) : null,
+      !byId[p.id] ? null : !ordinabile(p) ? h("span", { class: "non-disp" }, "Al momento non disponibile") : req[p.id] ? h("div", { class: "card-foot" }, stepper(p), h("span", { class: "in-req" }, `${un(p, req[p.id])} nella richiesta`)) : h("button", { type: "button", class: "add", onclick: () => { setQty(p.id, 1); toast(`${p.nome}: aggiunto alla richiesta`); } }, "Aggiungi alla richiesta")))));
+  window.mercatoDraw();
+  const dove = m.indirizzo ? h("a", { class: "merc-dove", href: "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(m.indirizzo), target: "_blank", rel: "noopener" }, "📍 ", m.indirizzo) : null;
+  box.replaceChildren(h("div", { class: "wrap" },
+    h("div", { class: "merc-head" }, m.logo ? h("img", { class: "merc-logo", src: m.logo, alt: m.nome ? "Logo di " + m.nome : "" }) : h("span", { class: "merc-logo ph", "aria-hidden": "true" }, "🧺"),
+      h("div", {}, h("p", { class: "merc-eyebrow" }, "Mi trovi al mercato"), h("h2", { class: "title", id: "mercato-title" }, m.nome || "Al mercato"),
+        h("p", { class: "merc-quando" }, [dataIt(m.data), m.orario].filter(Boolean).join(" · ")), dove)),
+    m.intro ? h("p", { class: "lead merc-intro" }, m.intro) : null,
+    items.length ? grid : null,
+    items.some((p) => byId[p.id]) ? h("p", { class: "merc-nota" }, "Quello che vedi qui puoi chiedermelo come gli altri prodotti: te lo metto da parte o te lo porto.") : null));
+  box.hidden = false;
+})();
+
+// ---------- foto «In fattoria» ----------
+if (ALBUM && ALBUM.length) { const ul = document.querySelector(".album"); if (ul) ul.replaceChildren(...ALBUM.map((a) => h("li", {}, h("figure", {}, h("img", { src: a.foto, alt: a.alt || a.didascalia || "", loading: "lazy", decoding: "async" }), a.didascalia ? h("figcaption", {}, a.didascalia) : null)))); }
+else if (ALBUM && !ALBUM.length) document.querySelector(".chi-album")?.setAttribute("hidden", "");
+
+// ---------- Facebook ----------
+{ const fb = $("#fb-link"); if (fb) { if (cfg.facebook) { fb.href = cfg.facebook; fb.target = "_blank"; fb.rel = "noopener"; } else { fb.classList.add("presto"); fb.title = "Pagina Facebook in arrivo"; fb.setAttribute("aria-disabled", "true"); } } }
+
+// ---------- Allevamento: pagina a parte, dal tasto accanto a «In stagione» ----------
+(function allevamento() {
+  const a = SITE.allevamento || {}, page = $("#allevamento"); if (!page || !a.visibile) return;
+  document.querySelectorAll(".nav-allev").forEach((x) => (x.hidden = false));
+  const items = tutti.filter((p) => p.sezione === "allevamento");
+  const chiudi = () => { if (location.hash === "#allevamento") history.pushState(null, "", location.pathname + location.search); show(); };
+  page.replaceChildren(h("div", { class: "allev-in" },
+    h("header", { class: "allev-top" }, h("button", { type: "button", class: "allev-back", onclick: chiudi }, "← Torna alla home"), h("a", { class: "btn btn-ink allev-cta", href: "#scrivi", onclick: () => setTimeout(chiudi, 0) }, "Scrivimi")),
+    h("div", { class: "wrap allev-body" }, h("h2", { class: "title", id: "allev-title" }, a.titolo || "Allevamento"), a.intro ? h("p", { class: "lead" }, a.intro) : null,
+      items.length ? h("div", { class: "allev-grid" }, items.map((p) => h("article", { class: "allev-card" }, p.foto ? h("img", { src: p.foto, alt: p.nome, loading: "lazy", decoding: "async" }) : null, h("div", {}, h("h3", {}, p.nome), p.breve ? h("p", { class: "allev-breve" }, p.breve) : null, p.storia ? h("p", {}, p.storia) : null)))) : h("p", { class: "lead" }, "Presto qui le foto degli animali."))));
+  const show = () => { const on = location.hash === "#allevamento"; page.hidden = !on; document.body.classList.toggle("allev-on", on); if (on) { page.scrollTop = 0; page.querySelector(".allev-back").focus({ preventScroll: true }); } };
+  addEventListener("hashchange", show); addEventListener("keydown", (e) => { if (e.key === "Escape" && !page.hidden) chiudi(); }); show();
+})();
+
 $("#req-btn").addEventListener("click", openDrawer);
 $("#bar").addEventListener("click", () => { if (count()) openDrawer(); else { const t = $("#stagione"); scrollTo({ top: t.getBoundingClientRect().top + scrollY - 70, behavior: "smooth" }); } });
 $("#veil").addEventListener("click", () => { closeSheet(); closeDrawer(); });

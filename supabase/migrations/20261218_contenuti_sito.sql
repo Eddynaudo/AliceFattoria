@@ -53,3 +53,6 @@ insert into public.gz_site(name, value) values ('collaborazioni', '{"visibile": 
 
 -- Aggiornamenti in diretta sul sito (senza ricaricare la pagina)
 alter publication supabase_realtime add table public.gz_products, public.gz_site, public.gz_album;
+
+-- Reset password dell'Admin: il Tecnico azzera, l'utente ne sceglie una nuova da «Primo accesso»
+alter table public.gz_staff add column if not exists reset_richiesto boolean not null default false;

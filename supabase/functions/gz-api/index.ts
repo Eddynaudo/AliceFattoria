@@ -120,8 +120,15 @@ Deno.serve(async (req) => {
     if (action === "claim") { // primo accesso: chi ha il nome utente sceglie la propria password
       const username = clean(body.username, 40), password = String(body.password || "");
       if (password.length < 8) return json({ error: "PASSWORD_CORTA" }, 400);
-      const { data: st } = await admin.from("gz_staff").select("id, user_id, username").ilike("username", username).maybeSingle();
+      const { data: st } = await admin.from("gz_staff").select("id, user_id, username, reset_richiesto").ilike("username", username).maybeSingle();
       if (!st) return json({ error: "UTENTE_SCONOSCIUTO" }, 404);
+      if (st.user_id && st.reset_richiesto) { // password azzerata dal Tecnico: si sceglie la nuova, l'account resta lo stesso
+        const { data: upd } = await admin.from("gz_staff").update({ reset_richiesto: false, claimed_at: new Date().toISOString() }).eq("id", st.id).eq("reset_richiesto", true).select("id").maybeSingle();
+        if (!upd) return json({ error: "GIA_ATTIVO" }, 409);
+        const { error } = await admin.auth.admin.updateUserById(st.user_id, { password });
+        if (error) { await admin.from("gz_staff").update({ reset_richiesto: true }).eq("id", st.id); throw error; }
+        return json({ ok: true, email: `${st.username.toLowerCase()}@${DOMAIN}` });
+      }
       if (st.user_id) return json({ error: "GIA_ATTIVO" }, 409);
       const { data: u, error } = await admin.auth.admin.createUser({ email: `${st.username.toLowerCase()}@${DOMAIN}`, password, email_confirm: true });
       if (error) throw error;

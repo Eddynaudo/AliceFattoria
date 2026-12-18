@@ -43,12 +43,12 @@ function renderLogin(mode = "login", msg = "") {
     } catch (x) {
       err.textContent = ({ UTENTE_SCONOSCIUTO: "Questo nome utente non esiste.", GIA_ATTIVO: "L’account è già attivo: usa «Entra».", PASSWORD_CORTA: "La password deve avere almeno 8 caratteri." })[x.code] || x.message; go.disabled = false;
     } } },
-    svgUse("logo"), h("h1", {}, "Gestione"), h("p", { class: "sub" }, mode === "login" ? "Richieste, andamento del sito e agenda" : "Primo accesso: scegli la tua password"),
+    svgUse("logo"), h("h1", {}, "Gestione"), h("p", { class: "sub" }, mode === "login" ? "Richieste, andamento del sito e agenda" : "Primo accesso o password azzerata: scegli la tua password"),
     h("label", { class: "field" }, h("span", {}, "Nome utente"), user),
     h("label", { class: "field" }, h("span", {}, mode === "login" ? "Password" : "Nuova password (almeno 8 caratteri)"), pass),
     pass2 && h("label", { class: "field" }, h("span", {}, "Ripeti la password"), pass2),
     err, go,
-    h("button", { type: "button", class: "login-switch", onclick: () => renderLogin(mode === "login" ? "first" : "login") }, mode === "login" ? "Primo accesso? Imposta la password" : "Ho già la password"));
+    h("button", { type: "button", class: "login-switch", onclick: () => renderLogin(mode === "login" ? "first" : "login") }, mode === "login" ? "Primo accesso o password azzerata? Imposta la password" : "Ho già la password"));
   $("#app").replaceChildren(h("div", { class: "login" }, form)); user.focus();
 }
 
